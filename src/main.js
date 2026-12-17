@@ -207,10 +207,7 @@ async function markFirstContentReady() {
   if (firstContentReady) return;
   firstContentReady = true;
   await applyPopupHeight();
-  // Not requestAnimationFrame: WebKit pauses it while the window is unmapped.
-  setTimeout(() => {
-    invokeCommand('popup_ready').catch((err) => console.error('popup_ready failed:', err));
-  }, 0);
+  invokeCommand('popup_ready').catch((err) => console.error('popup_ready failed:', err));
 }
 
 function showSettings(open) {
@@ -354,8 +351,8 @@ function createRow(port) {
       <dl class="detail-list">
         <dt>PID</dt><dd class="pid-val"></dd>
         <dt>Source</dt><dd class="launch-val"></dd>
-        <dt>Command</dt><dd class="command-val"></dd>
-        <dt>Directory</dt><dd class="directory-val"></dd>
+        <dt>Command</dt><dd class="clamped"><span class="command-val"></span><button class="more-btn" type="button" hidden>Show more</button></dd>
+        <dt>Directory</dt><dd class="clamped"><span class="directory-val"></span><button class="more-btn" type="button" hidden>Show more</button></dd>
       </dl>
       <dl class="stats">
         <div><dt>Port</dt><dd class="detail-port"></dd></div>
@@ -420,11 +417,28 @@ function syncRowState(row) {
     button.setAttribute('aria-label', label);
     button.dataset.tip = label;
   }
+  if (expanded) updateClamps(row);
   const confirming = pendingKill?.port === port;
   row.classList.toggle('confirming', confirming);
   setHidden(row.querySelector('.standard-actions'), confirming);
   setHidden(row.querySelector('.confirmation-actions'), !confirming);
 }
+
+// Long commands and paths show two lines; "Show more" appears only when they overflow.
+function updateClamps(row) {
+  for (const field of row.querySelectorAll('.clamped')) {
+    const text = field.firstElementChild;
+    const overflows = field.classList.contains('open') || text.scrollHeight > text.clientHeight + 1;
+    setHidden(field.querySelector('.more-btn'), !overflows);
+  }
+}
+
+portList.addEventListener('click', (event) => {
+  const button = event.target.closest('.more-btn');
+  if (!button) return;
+  const open = button.parentElement.classList.toggle('open');
+  button.textContent = open ? 'Show less' : 'Show more';
+});
 
 function findRow(port) {
   return portList.querySelector(`.port-row[data-port="${port}"]`);
@@ -494,7 +508,8 @@ async function killEntry(entry, pids, force) {
     const row = findRow(entry.port);
     if (row && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       row.classList.add('leaving');
-      await new Promise((resolve) => setTimeout(resolve, 180));
+      // A re-render that replaces the row cancels its animation; that ends the wait too.
+      await Promise.allSettled(row.getAnimations().map((animation) => animation.finished));
     }
     ports = ports.filter((item) => item.port !== entry.port);
     render();
@@ -910,6 +925,29 @@ autostartToggle.addEventListener('change', async () => {
 });
 
 settingsBtn.addEventListener('click', refreshAutostart);
+
+// ─── Window style ────────────────────────────────────────────────────────────
+// Floating: drag the header to move the popup; it reopens where it was left.
+const windowSelect = byId('window-select');
+
+function applyWindowStyle(floating) {
+  windowSelect.value = floating ? 'floating' : 'panel';
+  document.documentElement.toggleAttribute('data-floating', floating);
+  syncDropdowns();
+}
+
+invokeCommand('window_floating').then(applyWindowStyle, (err) => console.error('window_floating failed:', err));
+windowSelect.addEventListener('change', () => {
+  const floating = windowSelect.value === 'floating';
+  applyWindowStyle(floating);
+  invokeCommand('set_window_floating', { floating }).catch((err) => showToast(String(err)));
+});
+byId('header').addEventListener('pointerdown', (event) => {
+  if (event.button !== 0 || !document.documentElement.hasAttribute('data-floating')
+    || event.target.closest('button, input, label, select')) return;
+  event.preventDefault();
+  invokeCommand('begin_drag').catch((err) => console.error('begin_drag failed:', err));
+});
 
 // Start last, after every module-level setup above (tooltips, dropdowns, GNOME) has run.
 init().catch((err) => console.error('window initialization failed:', err));

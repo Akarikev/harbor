@@ -320,6 +320,12 @@ svg {
 .row-details { padding: 9px 14px 11px 16px; background: var(--hover); color: var(--muted); }
 .detail-list { display: grid; grid-template-columns: 65px minmax(0, 1fr); gap: 4px 8px; margin: 0; font-size: 12px; }
 .detail-list dd { margin: 0; color: var(--text); overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; cursor: text; }
+.clamped > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.clamped.open > span { display: block; }
+.more-btn { margin-top: 2px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 11px; font-weight: 500; cursor: pointer; }
+.more-btn:hover { text-decoration: underline; }
+:root[data-floating] #header { cursor: grab; }
+:root[data-floating] #header :is(button, input, label) { cursor: pointer; }
 .stats {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

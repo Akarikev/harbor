@@ -9,7 +9,9 @@ use tauri::{AppHandle, Manager};
 mod autostart;
 mod gnome;
 mod kde_blur;
+mod layer_drag;
 mod popup;
+mod window_style;
 
 // ─── Data Types ───────────────────────────────────────────────────────────────
 
@@ -286,7 +288,10 @@ fn is_process_protected(pid: u32, uid: u32, cmdline: &str) -> bool {
 
 fn is_pid_protected(pid: u32) -> bool {
     let status = fs::read_to_string(format!("/proc/{pid}/status")).unwrap_or_default();
-    let uid = parse_process_uid(&status).unwrap_or_else(current_euid);
+    // Fail closed: an owner we can't read (hidepid, or the process exited) is not ours to kill.
+    let Some(uid) = parse_process_uid(&status) else {
+        return true;
+    };
     is_process_protected(pid, uid, &get_cmdline(pid))
 }
 
@@ -710,12 +715,18 @@ fn scan_with_proc(show_all: bool) -> Vec<PortEntry> {
 #[tauri::command]
 async fn scan_ports(show_all: bool) -> Result<Vec<PortEntry>, String> {
     append_log(&format!(">>> scan_ports called with show_all={show_all}"));
+    scan(show_all, true).await
+}
 
+/// `remember` keeps the result for a recreated popup; internal scans (before a
+/// kill) pass false so they don't replace the list the user is looking at.
+async fn scan(show_all: bool, remember: bool) -> Result<Vec<PortEntry>, String> {
     let scan = tauri::async_runtime::spawn_blocking(move || {
         let entries = scan_with_proc(show_all);
         append_log(&format!(">>> scan_with_proc returned {} entries", entries.len()));
-        append_log(">>> scan_ports returning to JS");
-        *last_scan() = Some((show_all, entries.clone()));
+        if remember {
+            *last_scan() = Some((show_all, entries.clone()));
+        }
         entries
     });
 
@@ -755,7 +766,7 @@ async fn kill_processes(port: u16, pids: Vec<u32>, force: bool) -> Result<(), St
         ">>> kill_processes called with port={port} signal={signal} pids={pids:?}"
     ));
 
-    let entries = scan_ports(true).await?;
+    let entries = scan(true, false).await?;
     let listening = entries
         .iter()
         .find(|entry| entry.port == port)
@@ -930,30 +941,19 @@ async fn spawn_tray(app: AppHandle) -> Result<ksni::Handle<HarborTray>, String> 
 
 // ─── App Entry ────────────────────────────────────────────────────────────────
 
-const ACTIVATION_TOKEN_ARG: &str = "--activation-token=";
-
-// shortcut: mirrors the plugin's private D-Bus API; re-check when bumping the pinned version.
-fn forward_activation_token(identifier: &str, token: &str) -> bool {
+/// Hands a launch's activation token to the running harbor through its own D-Bus API.
+fn forward_activation_token(token: &str) -> bool {
     use gtk::{gio, glib::variant::ToVariant};
 
     let Ok(bus) = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) else {
         return false;
     };
-    let name = format!("{identifier}.SingleInstance");
-    let path = format!("/{}", name.replace('.', "/").replace('-', "_"));
-    let args: Vec<_> = std::env::args_os()
-        .map(|arg| arg.to_string_lossy().into_owned())
-        .chain(std::iter::once(format!("{ACTIVATION_TOKEN_ARG}{token}")))
-        .collect();
-    let cwd = std::env::current_dir().unwrap_or_default();
-
-    // The Linux single-instance plugin forwards argv but does not forward the launch environment.
     bus.call_sync(
-        Some(&name),
-        &path,
-        "org.SingleInstance.DBus",
-        "ExecuteCallback",
-        Some(&(args, cwd.to_string_lossy().as_ref()).to_variant()),
+        Some("io.harbor.Harbor"),
+        "/io/harbor/Harbor",
+        "io.harbor.Harbor",
+        "Activate",
+        Some(&(token,).to_variant()),
         None,
         gio::DBusCallFlags::NO_AUTO_START,
         1000,
@@ -975,10 +975,8 @@ pub fn run() {
     let startup_token = ["XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID"]
         .into_iter()
         .find_map(|name| std::env::var(name).ok().filter(|token| !token.is_empty()));
-    if startup_token
-        .as_deref()
-        .is_some_and(|token| forward_activation_token(&context.config().identifier, token))
-    {
+    let hidden = std::env::args_os().skip(1).any(|arg| arg == "--hidden");
+    if !hidden && startup_token.as_deref().is_some_and(forward_activation_token) {
         return;
     }
 
@@ -993,14 +991,7 @@ pub fn run() {
     let mut app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             if !args.iter().skip(1).any(|arg| arg == "--hidden") {
-                let token = args
-                    .iter()
-                    .skip(1)
-                    .rev()
-                    .filter_map(|arg| arg.strip_prefix(ACTIVATION_TOKEN_ARG))
-                    .find(|token| !token.is_empty())
-                    .map(str::to_owned);
-                popup::request(app, None, token);
+                popup::request(app, None, None);
             }
         }))
         .on_window_event(popup::on_window_event)
@@ -1012,7 +1003,7 @@ pub fn run() {
             // GNOME extension is active.
             tauri::async_runtime::spawn(gnome::run(app.handle().clone()));
 
-            if !std::env::args_os().skip(1).any(|arg| arg == "--hidden") {
+            if !hidden {
                 popup::request(app.handle(), None, startup_token);
             }
             Ok(())
@@ -1028,7 +1019,10 @@ pub fn run() {
             gnome::gnome_integration_status,
             gnome::enable_gnome_integration,
             autostart::autostart_enabled,
-            autostart::set_autostart
+            autostart::set_autostart,
+            window_style::window_floating,
+            window_style::set_window_floating,
+            popup::begin_drag
         ])
         .build(context)
         .expect("error while building harbor");

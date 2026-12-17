@@ -6,7 +6,10 @@ use serde::Serialize;
 use std::{
     fs,
     path::PathBuf,
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        OnceLock,
+    },
 };
 use tauri::AppHandle;
 use zbus::{connection, fdo, interface};
@@ -26,6 +29,7 @@ const FILES: [(&str, &str); 4] = [
 ];
 
 static EXTENSION_ACTIVE: AtomicBool = AtomicBool::new(false);
+static CONNECTION: OnceLock<zbus::Connection> = OnceLock::new();
 
 struct HarborService {
     app: AppHandle,
@@ -41,6 +45,11 @@ impl HarborService {
 
     fn show(&self) {
         popup::request(&self.app, None, None);
+    }
+
+    /// A second launch hands over its activation token, so the popup gets focus.
+    fn activate(&self, token: String) {
+        popup::request(&self.app, None, Some(token).filter(|token| !token.is_empty()));
     }
 
     fn hide(&self) {
@@ -67,6 +76,24 @@ impl HarborService {
         Ok(())
     }
 
+    /// Whether the popup floats, and where the extension last saw it dropped.
+    fn placement(&self) -> (bool, bool, i32, i32) {
+        placement()
+    }
+
+    /// The user finished dragging the floating popup to this stage position.
+    async fn save_position(
+        &self,
+        x: i32,
+        y: i32,
+        #[zbus(header)] header: zbus::message::Header<'_>,
+        #[zbus(connection)] connection: &zbus::Connection,
+    ) -> fdo::Result<()> {
+        require_extension(&header, connection).await?;
+        crate::window_style::update(|style| style.gnome = Some((x, y)));
+        Ok(())
+    }
+
     async fn set_panel_work_height(
         &self,
         height: u32,
@@ -80,6 +107,31 @@ impl HarborService {
         popup::set_panel_work_height(&self.app, Some(height));
         Ok(())
     }
+}
+
+fn placement() -> (bool, bool, i32, i32) {
+    let style = crate::window_style::get();
+    let (x, y) = style.gnome.unwrap_or_default();
+    (style.floating, style.gnome.is_some(), x, y)
+}
+
+/// Tell the extension the window style changed; it caches it to place the popup
+/// without waiting on D-Bus when it maps.
+pub(crate) fn notify_placement() {
+    let Some(connection) = CONNECTION.get().cloned() else { return };
+    tauri::async_runtime::spawn(async move {
+        let result = connection
+            .emit_signal(None::<()>, OBJECT_PATH, BUS_NAME, "PlacementChanged", &placement())
+            .await;
+        if let Err(err) = result {
+            append_log(&format!(">>> placement signal failed: {err}"));
+        }
+    });
+}
+
+/// The extension is enabled: the shell places the popup and closes it on clicks elsewhere.
+pub(crate) fn extension_active() -> bool {
+    EXTENSION_ACTIVE.load(Ordering::Relaxed)
 }
 
 async fn require_extension(
@@ -121,6 +173,7 @@ async fn serve(app: AppHandle) -> zbus::Result<()> {
         .serve_at(OBJECT_PATH, HarborService { app: app.clone() })?
         .build()
         .await?;
+    let _ = CONNECTION.set(connection.clone());
     let dbus = fdo::DBusProxy::new(&connection).await?;
     let mut changes = dbus
         .receive_name_owner_changed_with_args(&[(0, PRESENCE_NAME)])
@@ -190,6 +243,10 @@ fn is_gnome() -> bool {
     std::env::var("XDG_CURRENT_DESKTOP")
         .is_ok_and(|desktops| desktops.split(':').any(|desktop| desktop.eq_ignore_ascii_case("gnome")))
         && gnome_shell_running()
+        // gio::Settings::new aborts on a missing schema (e.g. some AppImage or NixOS setups).
+        && gio::SettingsSchemaSource::default()
+            .and_then(|source| source.lookup("org.gnome.shell", true))
+            .is_some()
 }
 
 /// Budgie and GNOME Flashback also list "GNOME" but don't run GNOME Shell,

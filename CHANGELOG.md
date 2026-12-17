@@ -2,6 +2,21 @@
 
 All notable changes to harbor are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- **Floating window (new default).** Drag the popup by its header on any desktop; it reopens where you left it. On GNOME the spot is remembered through harbor's extension, and a window-restoring extension such as Deja Window, if it manages harbor, places it instead. **Settings → Appearance → Window → Under the panel icon** keeps the previous top-bar menu behaviour. In both styles, clicking anywhere else closes the popup.
+- Long commands and directories show two lines with a **Show more** / **Show less** toggle.
+
+### Fixed
+
+- A process whose owner can't be read is treated as protected instead of killable.
+- Killing a process no longer replaces the last scan the popup redraws from on reopen.
+- GNOME integration also checks that GNOME Shell's settings schema is installed.
+- Launching harbor again while it runs focuses the popup through harbor's own D-Bus API instead of the single-instance plugin's private one.
+- A killed row is removed when its exit animation ends, not after a fixed delay; memory is returned to the system when the popup window is freed, not after a fixed delay.
+
 ## [0.3.2]
 
 ### Fixed

@@ -157,6 +157,11 @@ export default class HarborExtension extends Extension {
             Gio.BusNameOwnerFlags.NONE, null, () => this._blur.refresh(true), null);
         this._harborPid = 0;
         this._panelWorkHeight = null;
+        // Cached so the popup is placed before its first frame, without a D-Bus wait.
+        this._placement = {floating: true, saved: null};
+        this._placementSignal = Gio.DBus.session.signal_subscribe(BUS_NAME, INTERFACE,
+            'PlacementChanged', OBJECT_PATH, null, Gio.DBusSignalFlags.NONE,
+            (_conn, _sender, _path, _iface, _signal, params) => this._setPlacement(params.deepUnpack()));
         this._harborWatch = Gio.bus_watch_name(Gio.BusType.SESSION, BUS_NAME,
             Gio.BusNameWatcherFlags.NONE,
             () => {
@@ -167,6 +172,15 @@ export default class HarborExtension extends Extension {
                         this._trackVisiblePopup();
                     }
                 });
+                Gio.DBus.session.call(BUS_NAME, OBJECT_PATH, INTERFACE, 'Placement', null, null,
+                    Gio.DBusCallFlags.NO_AUTO_START, 2000, null, (connection, result) => {
+                        try {
+                            this._setPlacement(connection.call_finish(result).deepUnpack());
+                        } catch {
+                            // An older harbor without floating windows: keep the panel style.
+                            this._setPlacement([false, false, 0, 0]);
+                        }
+                    });
                 this._blur.refresh(true);
             },
             () => {
@@ -191,6 +205,15 @@ export default class HarborExtension extends Extension {
         }
         this._outsideClick = global.stage.connect('captured-event',
             (_stage, event) => this._onCapturedEvent(event));
+        // Remember where the user drops the floating popup.
+        global.display.connectObject('grab-op-end', (_display, win) => {
+            if (!win || win !== this._popup || !this._placement.floating)
+                return;
+            const {x, y} = win.get_frame_rect();
+            this._placement.saved = {x, y};
+            Gio.DBus.session.call(BUS_NAME, OBJECT_PATH, INTERFACE, 'SavePosition',
+                new GLib.Variant('(ii)', [x, y]), null, Gio.DBusCallFlags.NO_AUTO_START, -1, null, null);
+        }, this);
         this._windowFocus = global.display.connect('notify::focus-window', () => {
             const focus = global.display.focus_window;
             if (this._popup && focus && focus !== this._popup)
@@ -230,6 +253,7 @@ export default class HarborExtension extends Extension {
         this._injections.clear();
         for (const win of this._tracked.keys())
             this._untrack(win);
+        Gio.DBus.session.signal_unsubscribe(this._placementSignal);
         Gio.bus_unwatch_name(this._harborWatch);
         Gio.bus_unown_name(this._presence);
         this._blur.destroy();
@@ -251,10 +275,10 @@ export default class HarborExtension extends Extension {
             return;
         if (!this._tracked.has(win)) {
             const ids = [
-                // Undo moves by anyone else (e.g. window-restoring extensions) at once:
-                // a correction deferred to the next frame shows the popup misplaced for one frame.
-                win.connect('size-changed', () => this._place(win)),
-                win.connect('position-changed', () => this._place(win)),
+                // Under the panel icon, undo moves by anyone else (e.g. window-restoring
+                // extensions) before they are drawn. A floating popup is left to them.
+                win.connect('size-changed', () => this._pin(win)),
+                win.connect('position-changed', () => this._pin(win)),
                 win.connect('shown', () => this._present(win)),
                 win.connect('unmanaged', () => this._untrack(win)),
             ];
@@ -299,7 +323,7 @@ export default class HarborExtension extends Extension {
         state.pending = global.stage.connect('before-paint', () => {
             global.stage.disconnect(state.pending);
             if (actor.visible)
-                this._place(win);
+                this._pin(win);
             state.pending = 0;
         });
         actor.queue_redraw();
@@ -369,14 +393,16 @@ export default class HarborExtension extends Extension {
         return Clutter.EVENT_PROPAGATE;
     }
 
-    _place(win) {
-        if (!this._button)
-            return;
-        // The button, not Main.panel: extensions like Dash to Panel move it into
-        // their own panel, which may sit at the bottom of the screen.
-        const [buttonX, buttonY] = this._button.get_transformed_position();
-        const [buttonWidth, buttonHeight] = this._button.get_transformed_size();
-        const monitor = Main.layoutManager.findMonitorForActor(this._button);
+    // Keeps a panel-style popup under its button; a floating one only gets the
+    // panel's work height, which bounds harbor's height.
+    _pin(win) {
+        if (!this._placement.floating)
+            this._place(win);
+        else if (this._button)
+            this._reportWorkHeight(Main.layoutManager.findMonitorForActor(this._button));
+    }
+
+    _reportWorkHeight(monitor) {
         if (!monitor)
             return;
         const area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
@@ -388,7 +414,54 @@ export default class HarborExtension extends Extension {
                 new GLib.Variant('(u)', [workHeight]), null,
                 Gio.DBusCallFlags.NO_AUTO_START, -1, null, null);
         }
+    }
+
+    _setPlacement([floating, hasSaved, x, y]) {
+        this._placement = {floating, saved: hasSaved ? {x, y} : null};
+        if (this._popup)
+            this._place(this._popup);
+    }
+
+    // The saved spot of a floating popup, kept inside the work area of its monitor;
+    // null when there is none or that monitor is gone.
+    _savedSpot(frame) {
+        const {floating, saved} = this._placement;
+        if (!floating || !saved)
+            return null;
+        const [cx, cy] = [saved.x + frame.width / 2, saved.y + frame.height / 2];
+        const monitor = Main.layoutManager.monitors.find(m =>
+            cx >= m.x && cx < m.x + m.width && cy >= m.y && cy < m.y + m.height);
+        if (!monitor)
+            return null;
+        const area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
+        const inset = cardInset();
+        const clamp = (value, min, max) => Math.min(Math.max(value, min), Math.max(min, max));
+        return {
+            x: clamp(saved.x, area.x - inset, area.x + area.width - frame.width + inset),
+            y: clamp(saved.y, area.y - inset, area.y + area.height - frame.height + inset),
+        };
+    }
+
+    _place(win) {
+        if (!this._button)
+            return;
+        // The button, not Main.panel: extensions like Dash to Panel move it into
+        // their own panel, which may sit at the bottom of the screen.
+        const [buttonX, buttonY] = this._button.get_transformed_position();
+        const [buttonWidth, buttonHeight] = this._button.get_transformed_size();
+        const monitor = Main.layoutManager.findMonitorForActor(this._button);
+        if (!monitor)
+            return;
+        this._reportWorkHeight(monitor);
+        const area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
         const frame = win.get_frame_rect();
+        const spot = this._savedSpot(frame);
+        if (spot) {
+            if (frame.x !== spot.x || frame.y !== spot.y)
+                win.move_frame(true, spot.x, spot.y);
+            this._blur.position();
+            return;
+        }
         const {dateMenu, quickSettings} = Main.panel.statusArea;
         const menu = dateMenu?.menu?.actor ?? quickSettings?.menu?.actor;
         menu?.ensure_style();

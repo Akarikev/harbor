@@ -12,6 +12,7 @@ use tauri_runtime_wry::{Context, EventLoopIterationContext, Message, Plugin, Plu
 use webkit2gtk::WebViewExt;
 
 use crate::append_log;
+use crate::window_style::LayerSpot;
 
 #[derive(Default)]
 pub(super) struct ReleaseWebContext {
@@ -102,7 +103,13 @@ struct PopupLifecycle {
     panel_work_height: Option<u32>,
     /// X11 only: the popup's bottom edge (physical px) when it opens above a bottom panel.
     x11_bottom: Option<i32>,
+    /// A move was handed to the compositor, which takes keyboard focus for it:
+    /// the next focus loss is the move's, not a click elsewhere.
+    moving: bool,
+    /// The primary button is held on the page (a move can only start then).
+    pressed: bool,
 }
+
 
 struct PopupRequest {
     activation: Option<(i32, i32)>,
@@ -364,8 +371,19 @@ fn create_window(app: &AppHandle, mode: PlacementMode) -> tauri::Result<WebviewW
 
     // Present once GTK has mapped the window.
     gtk_window.connect_map(|window| window.present());
+    // Return the freed WebView's memory to the system once GTK has finalized its window.
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    gtk_window.add_weak_ref_notify_local(|| {
+        log_lifecycle(">>> popup window finalized");
+        // SAFETY: malloc_trim synchronizes with the allocator and takes no pointers.
+        unsafe { libc::malloc_trim(0) };
+    });
     let handle = app.clone();
-    gtk_window.connect_unmap(move |_| schedule_idle_destruction(&handle));
+    gtk_window.connect_unmap(move |_| {
+        remember_x11_spot(&handle);
+        schedule_idle_destruction(&handle);
+    });
+    let drag_handle = app.clone();
     window.with_webview(move |platform| {
         let view = platform.inner();
         view.connect_destroy(disconnect_webview_ipc);
@@ -373,7 +391,8 @@ fn create_window(app: &AppHandle, mode: PlacementMode) -> tauri::Result<WebviewW
         #[cfg(not(debug_assertions))]
         view.connect_local("context-menu", false, |_| Some(true.to_value()));
         // Consume pinch before the WebView's native gesture handler can scale the page.
-        view.connect_event(|_, event| {
+        view.connect_event(move |view, event| {
+            drag_event(&drag_handle, view, event);
             if event.event_type() == gdk::EventType::TouchpadPinch {
                 glib::Propagation::Stop
             } else {
@@ -489,18 +508,6 @@ pub(super) fn on_destroyed(app: &AppHandle) {
     };
     if destroyed_after_idle {
         log_lifecycle(">>> webview destroyed after idle");
-
-        #[cfg(all(target_os = "linux", target_env = "gnu"))]
-        {
-            let app = app.clone();
-            // GTK and WebKit can release allocations after the Destroyed callback.
-            glib::timeout_add_local_once(Duration::from_millis(500), move || {
-                if app.get_webview_window("main").is_none() {
-                    // SAFETY: malloc_trim synchronizes with the allocator and takes no pointers.
-                    unsafe { libc::malloc_trim(0) };
-                }
-            });
-        }
     }
     if let Some(request) = pending {
         if let Err(error) = show(app, request) {
@@ -517,8 +524,16 @@ pub(super) fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent
         return;
     };
     append_log(&format!(">>> popup focus={focused}"));
-    if *focused {
+    if *focused || crate::gnome::extension_active() {
         return;
+    }
+    {
+        let state = window.state::<PopupPlacement>();
+        let mut lifecycle = state.lifecycle();
+        if std::mem::take(&mut lifecycle.moving) {
+            lifecycle.pressed = false;
+            return;
+        }
     }
     if let Ok(gtk_window) = window.gtk_window() {
         // A focus-out queued by an explicit Hide may arrive after a new Show.
@@ -625,16 +640,24 @@ fn show(app: &AppHandle, request: PopupRequest) -> tauri::Result<()> {
         let tray_point = request.activation.filter(|&point| point != (0, 0));
         match placement.mode {
             PlacementMode::LayerShell if gtk_window.is_layer_window() => {
-                position_layer_shell(&gtk_window, tray_point);
+                let spot = crate::window_style::get().floating_spot(|style| style.layer);
+                if !spot.is_some_and(|spot| position_layer_spot(&gtk_window, spot)) {
+                    position_layer_shell(&gtk_window, tray_point);
+                }
             }
             PlacementMode::X11 => {
-                let height = f64::from(gtk_window.size().1);
-                let placed = position_x11(app, tray_point, height);
-                placement.lifecycle().x11_bottom = placed.and_then(|(_, bottom, _)| bottom);
-                if let Some((point, _, scale)) = placed {
-                    window.set_position(point.to_logical::<f64>(scale))?;
+                if let Some(point) = saved_x11_spot(app, &gtk_window) {
+                    placement.lifecycle().x11_bottom = None;
+                    window.set_position(point)?;
                 } else {
-                    let _ = window.center();
+                    let height = f64::from(gtk_window.size().1);
+                    let placed = position_x11(app, tray_point, height);
+                    placement.lifecycle().x11_bottom = placed.and_then(|(_, bottom, _)| bottom);
+                    if let Some((point, _, scale)) = placed {
+                        window.set_position(point.to_logical::<f64>(scale))?;
+                    } else {
+                        let _ = window.center();
+                    }
                 }
             }
             PlacementMode::Center | PlacementMode::LayerShell => (),
@@ -656,6 +679,104 @@ fn show(app: &AppHandle, request: PopupRequest) -> tauri::Result<()> {
 
 fn recently_lost_focus(last: Option<Instant>, now: Instant) -> bool {
     last.is_some_and(|last| now.duration_since(last) < Duration::from_millis(400))
+}
+
+/// Restores a floating popup on the monitor it was left on; false if that monitor is gone.
+fn position_layer_spot(window: &gtk::ApplicationWindow, spot: LayerSpot) -> bool {
+    let display = window.display();
+    let Some(monitor) = (0..display.n_monitors())
+        .filter_map(|index| display.monitor(index))
+        .find(|monitor| (monitor.geometry().x(), monitor.geometry().y()) == spot.monitor)
+    else {
+        return false;
+    };
+    window.set_monitor(&monitor);
+    for (edge, anchored, margin) in [
+        (Edge::Left, !spot.right, spot.x),
+        (Edge::Right, spot.right, spot.x),
+        (Edge::Top, !spot.bottom, spot.y),
+        (Edge::Bottom, spot.bottom, spot.y),
+    ] {
+        window.set_anchor(edge, anchored);
+        window.set_layer_shell_margin(edge, if anchored { margin } else { 0 });
+    }
+    true
+}
+
+/// The saved X11 spot of a floating popup, kept inside its monitor's work area;
+/// None when there is none or its monitor is gone.
+fn saved_x11_spot(app: &AppHandle, window: &gtk::ApplicationWindow) -> Option<PhysicalPosition<i32>> {
+    let (x, y) = crate::window_style::get().floating_spot(|style| style.x11)?;
+    let monitor = app.available_monitors().ok()?.into_iter().find(|monitor| {
+        let (origin, size) = (monitor.position(), monitor.size());
+        (origin.x..origin.x + size.width as i32).contains(&x) && (origin.y..origin.y + size.height as i32).contains(&y)
+    })?;
+    let area = monitor.work_area();
+    let (width, height) = window.size();
+    let scale = monitor.scale_factor();
+    let right = area.position.x + area.size.width as i32 - (f64::from(width) * scale) as i32;
+    let bottom = area.position.y + area.size.height as i32 - (f64::from(height) * scale) as i32;
+    Some(PhysicalPosition::new(
+        x.clamp(area.position.x, right.max(area.position.x)),
+        y.clamp(area.position.y, bottom.max(area.position.y)),
+    ))
+}
+
+fn remember_x11_spot(app: &AppHandle) {
+    let placement = app.state::<PopupPlacement>();
+    if placement.mode != PlacementMode::X11 || !crate::window_style::get().floating {
+        return;
+    }
+    if let Some(position) = app.get_webview_window("main").and_then(|window| window.outer_position().ok()) {
+        crate::window_style::update(|style| style.x11 = Some((position.x, position.y)));
+    }
+}
+
+/// The header asks to move the popup: a normal window move, or for a layer-shell
+/// popup, harbor follows the pointer itself until the button is released.
+#[tauri::command]
+pub(super) fn begin_drag(window: WebviewWindow) -> Result<(), String> {
+    if !crate::window_style::get().floating {
+        return Ok(());
+    }
+    // The button was already released: a click, not a drag.
+    if !window.state::<PopupPlacement>().lifecycle().pressed {
+        return Ok(());
+    }
+    let gtk_window = window.gtk_window().map_err(|err| err.to_string())?;
+    if !gtk_window.is_layer_window() {
+        // Wayland compositors move toplevels under a grab that takes keyboard focus.
+        if gtk_window.display().backend().is_wayland() {
+            window.state::<PopupPlacement>().lifecycle().moving = true;
+        }
+        return window.start_dragging().map_err(|err| err.to_string());
+    }
+    if crate::layer_drag::begin(gtk_window.upcast_ref()) {
+        Ok(())
+    } else {
+        Err("This desktop does not report pointer motion for dragging".into())
+    }
+}
+
+fn drag_event(app: &AppHandle, view: &webkit2gtk::WebView, event: &gdk::Event) {
+    let state = app.state::<PopupPlacement>();
+    if event.button() == Some(1) {
+        match event.event_type() {
+            gdk::EventType::ButtonPress => state.lifecycle().pressed = true,
+            // The release reached harbor, so the compositor didn't take a move.
+            gdk::EventType::ButtonRelease => {
+                let mut lifecycle = state.lifecycle();
+                lifecycle.pressed = false;
+                lifecycle.moving = false;
+            }
+            _ => (),
+        }
+    }
+    if state.mode == PlacementMode::LayerShell {
+        if let Some(window) = view.toplevel().and_then(|widget| widget.downcast::<gtk::Window>().ok()) {
+            crate::layer_drag::event(&window, event);
+        }
+    }
 }
 
 fn position_layer_shell(window: &gtk::ApplicationWindow, tray_point: Option<(i32, i32)>) {

@@ -34,4 +34,3 @@ src-tauri/gen/schemas
 
 # Cursor local state
 .cursor/
-graphify-out/
