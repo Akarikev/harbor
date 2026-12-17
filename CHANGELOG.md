@@ -6,7 +6,7 @@ All notable changes to harbor are documented in this file.
 
 ### Added
 
-- **Floating window (new default).** Drag the popup by its header on any desktop; it reopens where you left it. On GNOME the spot is remembered through harbor's extension, and a window-restoring extension such as Deja Window, if it manages harbor, places it instead. **Settings → Appearance → Window → Under the panel icon** keeps the previous top-bar menu behaviour. In both styles, clicking anywhere else closes the popup.
+- **Floating window (new default).** Drag the popup by its header on any desktop; it reopens where you left it. On GNOME, harbor's extension moves the popup itself, so no tiling previews appear and other extensions (such as Deja Window) can't pull it away from the spot you chose. **Settings → Appearance → Window → Under the panel icon** keeps the previous top-bar menu behaviour. In both styles, clicking anywhere else closes the popup.
 - Long commands and directories show two lines with a **Show more** / **Show less** toggle.
 
 ### Fixed

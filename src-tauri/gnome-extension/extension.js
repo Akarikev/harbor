@@ -53,6 +53,19 @@ function isHarborWindow(win, harborPid) {
     return wmClass === 'harbor' || wmClass === APP_ID || appId === APP_ID;
 }
 
+// harbor's window style, written by harbor (see src-tauri/src/window_style.rs).
+// Read from disk so the popup is placed before its first frame, without a D-Bus wait.
+function readPlacement() {
+    try {
+        const path = GLib.build_filenamev([GLib.get_user_config_dir(), APP_ID, 'window.json']);
+        const [, bytes] = GLib.file_get_contents(path);
+        const {floating = true, gnome = null} = JSON.parse(new TextDecoder().decode(bytes));
+        return {floating, saved: gnome ? {x: gnome[0], y: gnome[1]} : null};
+    } catch {
+        return {floating: true, saved: null};
+    }
+}
+
 function lookupHarborPid(callback) {
     Gio.DBus.session.call('org.freedesktop.DBus', '/org/freedesktop/DBus',
         'org.freedesktop.DBus', 'GetConnectionUnixProcessID', new GLib.Variant('(s)', [BUS_NAME]),
@@ -157,11 +170,21 @@ export default class HarborExtension extends Extension {
             Gio.BusNameOwnerFlags.NONE, null, () => this._blur.refresh(true), null);
         this._harborPid = 0;
         this._panelWorkHeight = null;
-        // Cached so the popup is placed before its first frame, without a D-Bus wait.
-        this._placement = {floating: true, saved: null};
-        this._placementSignal = Gio.DBus.session.signal_subscribe(BUS_NAME, INTERFACE,
-            'PlacementChanged', OBJECT_PATH, null, Gio.DBusSignalFlags.NONE,
-            (_conn, _sender, _path, _iface, _signal, params) => this._setPlacement(params.deepUnpack()));
+        this._placement = readPlacement();
+        // The drag that follows the pointer, and any shell grab moving the popup.
+        this._drag = null;
+        this._grabbed = false;
+        this._signals = [
+            ['PlacementChanged', () => {
+                this._placement = readPlacement();
+                if (this._popup) {
+                    this._place(this._popup);
+                    this._trackMenuHover();
+                }
+            }],
+            ['DragRequested', () => this._beginDrag()],
+        ].map(([signal, handler]) => Gio.DBus.session.signal_subscribe(BUS_NAME, INTERFACE,
+            signal, OBJECT_PATH, null, Gio.DBusSignalFlags.NONE, handler));
         this._harborWatch = Gio.bus_watch_name(Gio.BusType.SESSION, BUS_NAME,
             Gio.BusNameWatcherFlags.NONE,
             () => {
@@ -172,15 +195,6 @@ export default class HarborExtension extends Extension {
                         this._trackVisiblePopup();
                     }
                 });
-                Gio.DBus.session.call(BUS_NAME, OBJECT_PATH, INTERFACE, 'Placement', null, null,
-                    Gio.DBusCallFlags.NO_AUTO_START, 2000, null, (connection, result) => {
-                        try {
-                            this._setPlacement(connection.call_finish(result).deepUnpack());
-                        } catch {
-                            // An older harbor without floating windows: keep the panel style.
-                            this._setPlacement([false, false, 0, 0]);
-                        }
-                    });
                 this._blur.refresh(true);
             },
             () => {
@@ -205,14 +219,16 @@ export default class HarborExtension extends Extension {
         }
         this._outsideClick = global.stage.connect('captured-event',
             (_stage, event) => this._onCapturedEvent(event));
-        // Remember where the user drops the floating popup.
-        global.display.connectObject('grab-op-end', (_display, win) => {
-            if (!win || win !== this._popup || !this._placement.floating)
+        // A shell move of the popup (e.g. Super+drag): let it move, and remember the drop.
+        global.display.connectObject('grab-op-begin', (_display, win) => {
+            if (win && win === this._popup)
+                this._grabbed = true;
+        }, 'grab-op-end', (_display, win) => {
+            if (!this._grabbed)
                 return;
-            const {x, y} = win.get_frame_rect();
-            this._placement.saved = {x, y};
-            Gio.DBus.session.call(BUS_NAME, OBJECT_PATH, INTERFACE, 'SavePosition',
-                new GLib.Variant('(ii)', [x, y]), null, Gio.DBusCallFlags.NO_AUTO_START, -1, null, null);
+            this._grabbed = false;
+            if (win && win === this._popup)
+                this._dropped(win);
         }, this);
         this._windowFocus = global.display.connect('notify::focus-window', () => {
             const focus = global.display.focus_window;
@@ -253,7 +269,9 @@ export default class HarborExtension extends Extension {
         this._injections.clear();
         for (const win of this._tracked.keys())
             this._untrack(win);
-        Gio.DBus.session.signal_unsubscribe(this._placementSignal);
+        this._endDrag(false);
+        for (const id of this._signals)
+            Gio.DBus.session.signal_unsubscribe(id);
         Gio.bus_unwatch_name(this._harborWatch);
         Gio.bus_unown_name(this._presence);
         this._blur.destroy();
@@ -275,10 +293,10 @@ export default class HarborExtension extends Extension {
             return;
         if (!this._tracked.has(win)) {
             const ids = [
-                // Under the panel icon, undo moves by anyone else (e.g. window-restoring
-                // extensions) before they are drawn. A floating popup is left to them.
-                win.connect('size-changed', () => this._pin(win)),
-                win.connect('position-changed', () => this._pin(win)),
+                // Undo moves by anyone else (e.g. window-restoring extensions) at once:
+                // a correction deferred to the next frame shows the popup misplaced for one frame.
+                win.connect('size-changed', () => this._place(win)),
+                win.connect('position-changed', () => this._place(win)),
                 win.connect('shown', () => this._present(win)),
                 win.connect('unmanaged', () => this._untrack(win)),
             ];
@@ -289,6 +307,7 @@ export default class HarborExtension extends Extension {
 
     _present(win) {
         this._popup = win;
+        this._placement = readPlacement();
         this._button?.setPopupOpen(true);
         // Place it before its first frame; layout changes re-place it via _queuePlace.
         this._place(win);
@@ -299,6 +318,8 @@ export default class HarborExtension extends Extension {
     }
 
     _untrack(win) {
+        if (this._drag?.win === win)
+            this._endDrag(false);
         const {ids, pending} = this._tracked.get(win);
         this._tracked.delete(win);
         if (pending)
@@ -323,7 +344,7 @@ export default class HarborExtension extends Extension {
         state.pending = global.stage.connect('before-paint', () => {
             global.stage.disconnect(state.pending);
             if (actor.visible)
-                this._pin(win);
+                this._place(win);
             state.pending = 0;
         });
         actor.queue_redraw();
@@ -336,7 +357,13 @@ export default class HarborExtension extends Extension {
         this._button?.closePopup();
     }
 
+    // Under the panel icon the popup acts as one of the panel's menus: pointing at
+    // another menu's button switches to it. A floating popup isn't part of the panel.
     _trackMenuHover() {
+        if (this._placement.floating) {
+            this._stopMenuHover();
+            return;
+        }
         if (!this._button)
             return;
         const manager = Main.panel.menuManager;
@@ -393,33 +420,44 @@ export default class HarborExtension extends Extension {
         return Clutter.EVENT_PROPAGATE;
     }
 
-    // Keeps a panel-style popup under its button; a floating one only gets the
-    // panel's work height, which bounds harbor's height.
-    _pin(win) {
-        if (!this._placement.floating)
-            this._place(win);
-        else if (this._button)
-            this._reportWorkHeight(Main.layoutManager.findMonitorForActor(this._button));
-    }
-
-    _reportWorkHeight(monitor) {
-        if (!monitor)
+    // Moves the floating popup with the pointer until the button is released.
+    // The shell moves it directly rather than through a window-move grab, so the
+    // page keeps its pointer and focus, and no tiling previews appear.
+    _beginDrag() {
+        const win = this._popup;
+        const [x, y, mods] = global.get_pointer();
+        if (!win || this._drag || !this._placement.floating || !(mods & Clutter.ModifierType.BUTTON1_MASK))
             return;
-        const area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
-        // harbor sizes its window in CSS pixels.
-        const workHeight = Math.round(area.height / uiScale());
-        if (workHeight > 0 && workHeight !== this._panelWorkHeight) {
-            this._panelWorkHeight = workHeight;
-            Gio.DBus.session.call(BUS_NAME, OBJECT_PATH, INTERFACE, 'SetPanelWorkHeight',
-                new GLib.Variant('(u)', [workHeight]), null,
-                Gio.DBusCallFlags.NO_AUTO_START, -1, null, null);
-        }
+        const frame = win.get_frame_rect();
+        const timeline = new Clutter.Timeline({actor: global.stage, duration: 1000, repeat_count: -1});
+        this._drag = {win, timeline, dx: frame.x - x, dy: frame.y - y};
+        timeline.connect('new-frame', () => {
+            const [px, py, held] = global.get_pointer();
+            if (!(held & Clutter.ModifierType.BUTTON1_MASK))
+                this._endDrag(true);
+            else
+                win.move_frame(true, px + this._drag.dx, py + this._drag.dy);
+        });
+        timeline.start();
     }
 
-    _setPlacement([floating, hasSaved, x, y]) {
-        this._placement = {floating, saved: hasSaved ? {x, y} : null};
-        if (this._popup)
-            this._place(this._popup);
+    _endDrag(save) {
+        const drag = this._drag;
+        if (!drag)
+            return;
+        this._drag = null;
+        drag.timeline.stop();
+        if (save)
+            this._dropped(drag.win);
+    }
+
+    _dropped(win) {
+        if (!this._placement.floating)
+            return;
+        const {x, y} = win.get_frame_rect();
+        this._placement.saved = {x, y};
+        Gio.DBus.session.call(BUS_NAME, OBJECT_PATH, INTERFACE, 'SavePosition',
+            new GLib.Variant('(ii)', [x, y]), null, Gio.DBusCallFlags.NO_AUTO_START, -1, null, null);
     }
 
     // The saved spot of a floating popup, kept inside the work area of its monitor;
@@ -443,7 +481,7 @@ export default class HarborExtension extends Extension {
     }
 
     _place(win) {
-        if (!this._button)
+        if (!this._button || this._drag || this._grabbed)
             return;
         // The button, not Main.panel: extensions like Dash to Panel move it into
         // their own panel, which may sit at the bottom of the screen.
@@ -452,8 +490,15 @@ export default class HarborExtension extends Extension {
         const monitor = Main.layoutManager.findMonitorForActor(this._button);
         if (!monitor)
             return;
-        this._reportWorkHeight(monitor);
         const area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
+        // harbor sizes its window in CSS pixels.
+        const workHeight = Math.round(area.height / uiScale());
+        if (workHeight > 0 && workHeight !== this._panelWorkHeight) {
+            this._panelWorkHeight = workHeight;
+            Gio.DBus.session.call(BUS_NAME, OBJECT_PATH, INTERFACE, 'SetPanelWorkHeight',
+                new GLib.Variant('(u)', [workHeight]), null,
+                Gio.DBusCallFlags.NO_AUTO_START, -1, null, null);
+        }
         const frame = win.get_frame_rect();
         const spot = this._savedSpot(frame);
         if (spot) {

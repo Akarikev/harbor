@@ -12,6 +12,12 @@ use tauri_runtime_wry::{Context, EventLoopIterationContext, Message, Plugin, Plu
 use webkit2gtk::WebViewExt;
 
 use crate::append_log;
+
+thread_local! {
+    /// The primary-button press the page is handling; a drag can only start from it.
+    static PRESS: std::cell::RefCell<Option<(gdk::Event, glib::WeakRef<webkit2gtk::WebView>)>> =
+        const { std::cell::RefCell::new(None) };
+}
 use crate::window_style::LayerSpot;
 
 #[derive(Default)]
@@ -106,8 +112,6 @@ struct PopupLifecycle {
     /// A move was handed to the compositor, which takes keyboard focus for it:
     /// the next focus loss is the move's, not a click elsewhere.
     moving: bool,
-    /// The primary button is held on the page (a move can only start then).
-    pressed: bool,
 }
 
 
@@ -531,7 +535,6 @@ pub(super) fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent
         let state = window.state::<PopupPlacement>();
         let mut lifecycle = state.lifecycle();
         if std::mem::take(&mut lifecycle.moving) {
-            lifecycle.pressed = false;
             return;
         }
     }
@@ -740,14 +743,27 @@ pub(super) fn begin_drag(window: WebviewWindow) -> Result<(), String> {
         return Ok(());
     }
     // The button was already released: a click, not a drag.
-    if !window.state::<PopupPlacement>().lifecycle().pressed {
+    let Some((press, view)) = PRESS.with(|press| press.borrow_mut().take()) else {
+        return Ok(());
+    };
+    let state = window.state::<PopupPlacement>();
+    if state.mode == PlacementMode::Center && crate::gnome::extension_active() {
+        crate::gnome::request_drag();
         return Ok(());
     }
     let gtk_window = window.gtk_window().map_err(|err| err.to_string())?;
     if !gtk_window.is_layer_window() {
+        // The window manager takes the pointer for the move, so the page never gets
+        // this press's release; end the press for it now.
+        if let Some(view) = view.upgrade() {
+            let release = press.clone();
+            // SAFETY: a copy of a button press, which has a GdkEventButton layout like a release.
+            unsafe { (*release.as_ptr()).type_ = gdk::ffi::GDK_BUTTON_RELEASE };
+            view.event(&release);
+        }
         // Wayland compositors move toplevels under a grab that takes keyboard focus.
         if gtk_window.display().backend().is_wayland() {
-            window.state::<PopupPlacement>().lifecycle().moving = true;
+            state.lifecycle().moving = true;
         }
         return window.start_dragging().map_err(|err| err.to_string());
     }
@@ -762,12 +778,13 @@ fn drag_event(app: &AppHandle, view: &webkit2gtk::WebView, event: &gdk::Event) {
     let state = app.state::<PopupPlacement>();
     if event.button() == Some(1) {
         match event.event_type() {
-            gdk::EventType::ButtonPress => state.lifecycle().pressed = true,
+            gdk::EventType::ButtonPress => {
+                PRESS.with(|press| press.replace(Some((event.clone(), view.downgrade()))));
+            }
             // The release reached harbor, so the compositor didn't take a move.
             gdk::EventType::ButtonRelease => {
-                let mut lifecycle = state.lifecycle();
-                lifecycle.pressed = false;
-                lifecycle.moving = false;
+                PRESS.with(|press| press.take());
+                state.lifecycle().moving = false;
             }
             _ => (),
         }

@@ -76,11 +76,6 @@ impl HarborService {
         Ok(())
     }
 
-    /// Whether the popup floats, and where the extension last saw it dropped.
-    fn placement(&self) -> (bool, bool, i32, i32) {
-        placement()
-    }
-
     /// The user finished dragging the floating popup to this stage position.
     async fn save_position(
         &self,
@@ -109,22 +104,25 @@ impl HarborService {
     }
 }
 
-fn placement() -> (bool, bool, i32, i32) {
-    let style = crate::window_style::get();
-    let (x, y) = style.gnome.unwrap_or_default();
-    (style.floating, style.gnome.is_some(), x, y)
+/// Tell the extension the window style changed. It reads the style from harbor's
+/// window.json itself, so it can place the popup before its first frame.
+pub(crate) fn notify_placement() {
+    emit("PlacementChanged");
 }
 
-/// Tell the extension the window style changed; it caches it to place the popup
-/// without waiting on D-Bus when it maps.
-pub(crate) fn notify_placement() {
+/// Ask the extension to move the popup with the pointer while the button is held.
+pub(crate) fn request_drag() {
+    emit("DragRequested");
+}
+
+fn emit(signal: &'static str) {
     let Some(connection) = CONNECTION.get().cloned() else { return };
     tauri::async_runtime::spawn(async move {
         let result = connection
-            .emit_signal(None::<()>, OBJECT_PATH, BUS_NAME, "PlacementChanged", &placement())
+            .emit_signal(None::<()>, OBJECT_PATH, BUS_NAME, signal, &())
             .await;
         if let Err(err) = result {
-            append_log(&format!(">>> placement signal failed: {err}"));
+            append_log(&format!(">>> {signal} signal failed: {err}"));
         }
     });
 }
