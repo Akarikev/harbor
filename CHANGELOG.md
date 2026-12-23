@@ -2,7 +2,7 @@
 
 All notable changes to harbor are documented in this file.
 
-## [Unreleased]
+## [0.3.5]
 
 ### Added
 
@@ -11,6 +11,7 @@ All notable changes to harbor are documented in this file.
 
 ### Fixed
 
+- **Kill waits for the process to exit.** A killed row disappears only once its process has actually stopped, and is dimmed meanwhile. A process still shutting down after 5 seconds (e.g. cloudflared, which drains connections for up to 30 s) keeps its row, and harbor says to use Force kill, instead of the row vanishing and coming back.
 - A process whose owner can't be read is treated as protected instead of killable.
 - Killing a process no longer replaces the last scan the popup redraws from on reopen.
 - GNOME integration also checks that GNOME Shell's settings schema is installed.

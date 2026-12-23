@@ -397,8 +397,15 @@ function updateRow(row, entry) {
   setHidden(row.querySelector('.btn-open'), !canOpenInBrowser(entry));
   setHidden(arm, protectedEntry);
   if (arm.disabled !== busy) arm.disabled = busy;
+  setBusy(row, busy);
   setHidden(row.querySelector('.protected-mark'), !protectedEntry);
   syncRowState(row);
+}
+
+// Dims a row while harbor waits for its processes to exit.
+function setBusy(row, busy) {
+  if (busy) row.setAttribute('aria-busy', 'true');
+  else row.removeAttribute('aria-busy');
 }
 
 function setHidden(element, hidden) {
@@ -503,6 +510,8 @@ async function killEntry(entry, pids, force) {
   killing.add(entry.port);
   const arm = findRow(entry.port)?.querySelector('[data-action="arm"]');
   if (arm) arm.disabled = true;
+  const stopping = findRow(entry.port);
+  if (stopping) setBusy(stopping, true);
   try {
     await invokeCommand('kill_processes', { port: entry.port, pids, force });
     const row = findRow(entry.port);
@@ -518,6 +527,8 @@ async function killEntry(entry, pids, force) {
   } finally {
     killing.delete(entry.port);
     if (arm) arm.disabled = false;
+    const row = findRow(entry.port);
+    if (row) setBusy(row, false);
     refresh({ supersede: true });
   }
 }

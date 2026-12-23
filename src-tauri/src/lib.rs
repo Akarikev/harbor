@@ -778,13 +778,18 @@ async fn kill_processes(port: u16, pids: Vec<u32>, force: bool) -> Result<(), St
         ));
     }
 
-    tauri::async_runtime::spawn_blocking(move || signal_processes(killable, signal))
+    // A polite stop gets time to shut down cleanly; a forced one ends at once.
+    let grace = Duration::from_secs(if force { 2 } else { 5 });
+    tauri::async_runtime::spawn_blocking(move || signal_processes(killable, signal, grace))
         .await
         .map_err(|err| err.to_string())?
 }
 
-fn signal_processes(killable: Vec<u32>, signal: i32) -> Result<(), String> {
+/// Signals the processes and waits up to `grace` for them to exit, so a caller
+/// only treats a port as freed once its processes are gone.
+fn signal_processes(killable: Vec<u32>, signal: i32, grace: Duration) -> Result<(), String> {
     let mut errors = Vec::new();
+    let mut signaled = Vec::new();
 
     for pid in killable {
         if is_pid_protected(pid) {
@@ -797,12 +802,26 @@ fn signal_processes(killable: Vec<u32>, signal: i32) -> Result<(), String> {
             continue;
         }
 
+        // Opened before signaling, so the handle can't refer to a reused PID.
+        let handle = open_pidfd(pid);
         if let Err(err) = kill_process_tree(pid, signal) {
             append_log(&format!(">>> kill_processes error pid={} err={}", pid, err));
             errors.push(err);
         } else {
             append_log(&format!(">>> kill_processes signaled pid={}", pid));
+            signaled.extend(handle.map(|handle| (pid, handle)));
         }
+    }
+
+    for pid in wait_for_exit(signaled, grace) {
+        let name = fs::read_to_string(format!("/proc/{pid}/comm")).unwrap_or_default();
+        let name = name.trim();
+        let name = if name.is_empty() { format!("Process {pid}") } else { name.to_owned() };
+        errors.push(if signal == libc::SIGKILL {
+            format!("{name} has not exited yet")
+        } else {
+            format!("{name} is still shutting down; use Force kill to stop it now")
+        });
     }
 
     if errors.is_empty() {
@@ -815,6 +834,45 @@ fn signal_processes(killable: Vec<u32>, signal: i32) -> Result<(), String> {
         ));
         Err(errors.join("; "))
     }
+}
+
+/// A handle on a running process that stays tied to it even if its PID is reused;
+/// None if the process is gone or the kernel lacks pidfds (before Linux 5.3).
+fn open_pidfd(pid: u32) -> Option<std::os::fd::OwnedFd> {
+    use std::os::fd::FromRawFd;
+    // SAFETY: pidfd_open takes a PID and flags and returns a new descriptor or -1.
+    let fd = unsafe { libc::syscall(libc::SYS_pidfd_open, pid as libc::pid_t, 0) };
+    // SAFETY: a non-negative result is a descriptor this call now owns.
+    (fd >= 0).then(|| unsafe { std::os::fd::OwnedFd::from_raw_fd(fd as i32) })
+}
+
+/// Waits until the processes exit or `timeout` passes; returns the PIDs still running.
+fn wait_for_exit(mut waiting: Vec<(u32, std::os::fd::OwnedFd)>, timeout: Duration) -> Vec<u32> {
+    use std::os::fd::AsRawFd;
+    let deadline = Instant::now() + timeout;
+    while !waiting.is_empty() {
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            break;
+        }
+        let mut fds: Vec<_> = waiting
+            .iter()
+            .map(|(_, fd)| libc::pollfd { fd: fd.as_raw_fd(), events: libc::POLLIN, revents: 0 })
+            .collect();
+        let millis = left.as_millis().clamp(1, i32::MAX as u128) as i32;
+        // SAFETY: fds is a valid array of fds.len() pollfd entries for the whole call.
+        let ready = unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, millis) };
+        if ready < 0 {
+            if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted {
+                continue;
+            }
+            break;
+        }
+        // A pidfd becomes readable when its process exits.
+        let mut exited = fds.iter().map(|fd| fd.revents != 0);
+        waiting.retain(|_| !exited.next().unwrap_or(false));
+    }
+    waiting.into_iter().map(|(pid, _)| pid).collect()
 }
 
 const WEBKIT_SOFTWARE_RENDERING: &str = "WEBKIT_DISABLE_COMPOSITING_MODE";
@@ -1266,9 +1324,31 @@ mod tests {
         let pid = child.id();
         assert!(pid_alive(pid));
 
-        signal_processes(vec![pid], libc::SIGKILL).expect("kill process");
+        signal_processes(vec![pid], libc::SIGKILL, Duration::from_secs(3)).expect("kill process");
         wait_until_dead(pid, Duration::from_secs(3));
 
+        let _ = child.wait();
+    }
+
+    #[test]
+    fn signal_processes_reports_a_process_still_shutting_down() {
+        let mut child = Command::new("sh")
+            .arg("-c")
+            .arg("trap '' TERM; while :; do sleep 1; done")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("spawn shell");
+        let pid = child.id();
+        thread::sleep(Duration::from_millis(200));
+
+        let err = signal_processes(vec![pid], libc::SIGTERM, Duration::from_millis(300))
+            .expect_err("a process ignoring SIGTERM is still running");
+        assert!(err.contains("still shutting down"), "{err}");
+        assert!(pid_alive(pid));
+
+        signal_processes(vec![pid], libc::SIGKILL, Duration::from_secs(3)).expect("force kill");
+        assert!(!pid_alive(pid));
         let _ = child.wait();
     }
 
@@ -1304,7 +1384,7 @@ mod tests {
         assert!(pid_alive(pid));
         assert!(pid_alive(spawned_child));
 
-        signal_processes(vec![pid], libc::SIGKILL).expect("kill process tree");
+        signal_processes(vec![pid], libc::SIGKILL, Duration::from_secs(3)).expect("kill process tree");
         wait_until_dead(pid, Duration::from_secs(3));
         wait_until_dead(spawned_child, Duration::from_secs(3));
 

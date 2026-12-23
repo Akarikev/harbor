@@ -311,6 +311,7 @@ svg {
 .action-group { display: flex; flex: none; width: max-content; gap: 6px; align-items: center; }
 .confirmation-actions:not([hidden]) { animation: confirm-in .14s ease-out; }
 @keyframes confirm-in { from { opacity: 0; } }
+.port-row[aria-busy="true"] { opacity: .55; transition: opacity .15s; }
 /* A killed row eases out instead of vanishing in one frame. */
 .port-row.leaving { overflow: hidden; pointer-events: none; animation: row-out .18s ease-in forwards; }
 @keyframes row-out { to { opacity: 0; transform: translateX(10px); } }
