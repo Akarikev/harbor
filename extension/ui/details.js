@@ -6,7 +6,7 @@ import * as Format from '../format.js';
 import {CommandBox} from './commandBox.js';
 import {SelectableLabel} from './selectableLabel.js';
 import {showFullTextOnHover} from './tooltip.js';
-import {CENTRED, column, makeVertical, setText} from './widgets.js';
+import {CENTRED, column, makeVertical, setStyleClass, setText} from './widgets.js';
 
 export const Details = GObject.registerClass(
 class HarborDetails extends St.BoxLayout {
@@ -45,7 +45,11 @@ class HarborDetails extends St.BoxLayout {
         this._setFact('Path', Format.path(port.path, home));
         this._setFact('PID', port.pid ? `${port.pid}` : '');
         this._setFact('Running', port.pid ? Format.age(port.started, Date.now() / 1000) : '');
-        this._setFact('Energy', port.pid ? Format.energy(usage.cpu) : '');
+        const energy = Format.energy(usage.cpu);
+        this._setFact('Energy', port.pid ? energy : '');
+        const {value} = this._facts.get('Energy');
+        for (const level of ['Low', 'Medium', 'High'])
+            setStyleClass(value, `harbor-${level.toLowerCase()}`, energy === level);
         this._setFact('Owner', port.own ? '' : port.owner);
     }
 

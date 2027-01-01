@@ -41,7 +41,12 @@ pub fn details<'a>(scene: Scene<'a>, port: &'a Port) -> Element<'a, Message> {
     let Scene { look, home, .. } = scene;
     let cpu = scene.state.usage(port).cpu;
     let facts = facts(port, home, cpu).map(|(name, value)| {
-        let shown = selectable(&value, look.fonts.text, look.colors.text);
+        let color = if name == "Energy" {
+            look.colors.energy(format::energy(cpu))
+        } else {
+            look.colors.text
+        };
+        let shown = selectable(&value, look.fonts.text, color);
         let is_cut = shorten(&value, look.fonts.text, SIZE, FACT_WIDTH) != value;
         let shown = if is_cut {
             full_text(shown, value, look)

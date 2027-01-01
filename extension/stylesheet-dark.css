@@ -6,9 +6,9 @@
 .harbor-count, .harbor-fact, .harbor-message { color: rgba(255, 255, 255, 0.76); }
 .harbor-path, .harbor-usage { color: rgba(255, 255, 255, 0.9); }
 .harbor-port { color: #b9d6fb; }
-.harbor-port.harbor-low { color: #7fdc9c; }
-.harbor-port.harbor-medium { color: #ffc456; }
-.harbor-port.harbor-high { color: #ff8b82; }
+.harbor-port.harbor-low, .harbor-value.harbor-low { color: #7fdc9c; }
+.harbor-port.harbor-medium, .harbor-value.harbor-medium { color: #ffc456; }
+.harbor-port.harbor-high, .harbor-value.harbor-high { color: #ff8b82; }
 .harbor-system, .harbor-note, .harbor-tag, .harbor-missing-text { color: rgba(255, 255, 255, 0.82); }
 .harbor-tooltip { background-color: #1d1d20; color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.14); }
 .harbor-tag { background-color: rgba(255, 255, 255, 0.08); }
