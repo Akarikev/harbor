@@ -2,147 +2,162 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>harbor — localhost port monitor for Linux</title>
-    <meta
-      name="description"
-      content="See every dev server running on localhost from your system tray. Free for Linux x86_64."
-    />
-    <link rel="icon" href="assets/icon.png" type="image/png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>harbor: see and stop what is using your ports on Linux</title>
+    <meta name="description" content="See every program using a port on your computer, and stop it. Free, for Linux on Intel, AMD and ARM." />
+    <link rel="icon" href="assets/harbor.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" />
+    <link rel="stylesheet" href="css/page.css" />
+    <link rel="stylesheet" href="css/desktop.css" />
+    <link rel="stylesheet" href="css/menu.css" />
+    <script type="module" src="js/main.js"></script>
   </head>
   <body>
+    <svg hidden>
+      <symbol id="check" viewBox="0 0 16 16"><path d="M4.12 7.88L6.45 10.21L11.84 3.93Q12.41 3.27 13.07 3.84Q13.4 4.12 13.43 4.43Q13.45 4.74 13.16 5.07L7.16 12.07Q7.14 12.09 7.12 12.12Q6.81 12.43 6.5 12.43Q6.19 12.43 5.88 12.12L2.88 9.12Q2.26 8.5 2.88 7.88Q3.19 7.57 3.5 7.57Q3.81 7.57 4.12 7.88Z"/></symbol>
+      <symbol id="copy" viewBox="0 0 16 16"><path d="M4.62 11.38L4 11.38Q1.62 11.38 1.62 9L1.63 4Q1.63 3.02 2.32 2.32Q3.02 1.62 4 1.62L9 1.63Q9.98 1.62 10.68 2.32Q11.38 3.02 11.38 4L11.38 4.62L12 4.62Q14.38 4.62 14.38 7L14.38 12Q14.38 14.38 12 14.38L7 14.38Q4.62 14.38 4.62 12L4.62 11.38ZM7 6.38Q6.38 6.38 6.38 7L6.38 12Q6.38 12.62 7 12.62L12 12.62Q12.62 12.62 12.62 12L12.62 7Q12.62 6.38 12 6.38ZM7 4.62L9.62 4.62L9.62 4Q9.62 3.74 9.44 3.56Q9.26 3.38 9 3.38L4 3.38Q3.74 3.38 3.56 3.56Q3.38 3.74 3.38 4L3.38 9Q3.38 9.62 4 9.62L4.62 9.62L4.62 7Q4.62 4.62 7 4.62Z"/></symbol>
+      <symbol id="lock" viewBox="0 0 16 16"><path d="M11.38 6.14Q13.38 6.32 13.38 8.5L13.38 12Q13.38 14.38 11 14.38L5 14.38Q2.62 14.38 2.62 12L2.62 8.5Q2.62 6.32 4.62 6.14L4.62 5.2Q4.62 3.8 5.61 2.81Q6.6 1.83 8 1.83Q9.69 1.83 10.53 2.67Q11.38 3.51 11.38 5.2L11.38 6.14ZM5 7.88Q4.38 7.88 4.38 8.5L4.38 12Q4.38 12.62 5 12.62L11 12.62Q11.62 12.62 11.62 12L11.62 8.5Q11.62 7.88 11 7.88ZM6.38 6.12L9.62 6.12L9.62 5.2Q9.62 4.39 9.22 3.98Q8.81 3.58 8 3.58Q7.33 3.58 6.85 4.05Q6.38 4.53 6.38 5.2L6.38 6.12Z"/></symbol>
+      <symbol id="open" viewBox="0 0 16 16"><path d="M14.38 8Q14.38 10.64 12.51 12.51Q10.74 14.28 8.27 14.37Q8 14.49 7.73 14.37Q5.26 14.28 3.49 12.51Q1.62 10.64 1.62 8Q1.62 5.36 3.49 3.49Q5.26 1.72 7.73 1.63Q7.87 1.57 8 1.57Q8.13 1.57 8.27 1.63Q10.74 1.72 12.51 3.49Q14.38 5.36 14.38 8ZM9.47 8.88L6.53 8.88Q6.77 10.67 8 12.2Q9.23 10.67 9.47 8.88ZM9.47 7.12Q9.23 5.33 8 3.8Q6.77 5.33 6.53 7.12ZM10.2 12.08Q10.77 11.77 11.27 11.27Q12.3 10.24 12.55 8.88L11.23 8.88Q11.06 10.58 10.2 12.08ZM12.55 7.12Q12.3 5.76 11.27 4.73Q10.77 4.23 10.2 3.92Q11.06 5.42 11.23 7.12L12.55 7.12ZM3.45 8.88Q3.7 10.24 4.73 11.27Q5.23 11.77 5.8 12.08Q4.94 10.58 4.77 8.88L3.45 8.88ZM5.8 3.92Q5.23 4.23 4.73 4.73Q3.7 5.76 3.45 7.12L4.77 7.12Q4.94 5.42 5.8 3.92Z"/></symbol>
+      <symbol id="pinned" viewBox="0 0 16 16"><path d="M5.25 1.5H10.75A.75.75 0 0 1 10.75 3H10.5V6.6L12.4 8.8Q12.75 9.2 12.75 9.75A.75.75 0 0 1 12 10.5H8.75V14L8 15.2L7.25 14V10.5H4A.75.75 0 0 1 3.25 9.75Q3.25 9.2 3.6 8.8L5.5 6.6V3H5.25A.75.75 0 0 1 5.25 1.5Z"/></symbol>
+      <symbol id="stop" viewBox="0 0 16 16"><path d="M5.12 3.88L8 6.76L10.88 3.88Q11.19 3.57 11.5 3.57Q11.81 3.57 12.12 3.88Q12.74 4.5 12.12 5.12L9.24 8L12.12 10.88Q12.74 11.5 12.12 12.12Q11.5 12.74 10.88 12.12L8 9.24L5.12 12.12Q4.5 12.74 3.88 12.12Q3.57 11.81 3.57 11.5Q3.57 11.19 3.88 10.88L6.76 8L3.88 5.12Q3.26 4.5 3.88 3.88Q4.5 3.26 5.12 3.88Z"/></symbol>
+      <symbol id="lighthouse" viewBox="0 0 16 16"><g transform="translate(8 8) scale(.047) translate(-257 -248)"><path d="M202 138a34 34 0 0 1 68 0zM231 88h10v20h-10z"/><rect x="210" y="148" width="52" height="42" rx="6"/><rect x="186" y="200" width="100" height="20" rx="10"/><path d="M276 158L394 128a10 10 0 0 1 12 10V200a10 10 0 0 1-12 10L276 180zM198 232h76l14 172H184z"/><path d="M363.6 344.2A142 142 0 0 1 108.4 344.2A16 16 0 0 1 137.1 330.2A110 110 0 0 0 334.9 330.2A16 16 0 0 1 363.6 344.2z"/></g></symbol>
+      <symbol id="unpinned" viewBox="0 0 16 16"><path fill-rule="evenodd" transform="rotate(45 8 8)" d="M5.25 1.5H10.75A.75.75 0 0 1 10.75 3H10.5V6.6L12.4 8.8Q12.75 9.2 12.75 9.75A.75.75 0 0 1 12 10.5H8.75V14L8 15.2L7.25 14V10.5H4A.75.75 0 0 1 3.25 9.75Q3.25 9.2 3.6 8.8L5.5 6.6V3H5.25A.75.75 0 0 1 5.25 1.5ZM7 3V7.15L5.4 9H10.6L9 7.15V3Z"/></symbol>
+    </svg>
     <main class="page">
-      <section class="intro">
-        <img class="app-icon" src="assets/icon.png" width="56" height="56" alt="" />
+      <div class="top">
+        <section class="intro">
+          <img src="assets/harbor.svg" width="88" height="88" alt="" />
+          <h1>harbor</h1>
+          <p class="tagline">See every program using a port on your computer, and stop it.</p>
+          <div class="install">
+            <code tabindex="0" aria-label="Install command">curl -fsSL https://akarikev.github.io/harbor/install.sh | sh</code>
+            <button type="button" class="copy" aria-label="Copy install command" title="Copy install command">
+              <svg class="icon" aria-hidden="true"><use href="#copy"></use></svg>
+              <svg class="tick" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4.2 4.2L16.2 6" /></svg>
+            </button>
+          </div>
+          <p class="note">Free, for Linux on Intel, AMD and ARM. <a href="https://github.com/Akarikev/harbor/releases/latest">See the latest release</a></p>
+        </section>
 
-        <h1>harbor</h1>
+        <section class="demo" aria-label="Try Harbor">
+          <div class="desktop" data-theme="dark">
+            <div class="bar">
+              <button type="button" class="theme">
+                <svg class="icon moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.6 9.9A6 6 0 0 1 6.1 2.4a6 6 0 1 0 7.5 7.5z" /></svg>
+                <svg class="icon sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3" /><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M8 1.3v1.5M8 13.2v1.5M1.3 8h1.5M13.2 8h1.5M3.3 3.3l1 1M11.7 11.7l1 1M12.7 3.3l-1 1M4.3 11.7l-1 1" /></svg>
+              </button>
+              <span class="clock">Jan 1&ensp;10:01</span>
+              <button type="button" class="indicator" aria-expanded="true" aria-label="Harbor"><svg class="icon" aria-hidden="true"><use href="#lighthouse"></use></svg></button>
+              <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M1.5 6.3a9.3 9.3 0 0 1 13 0M4.2 9.2a5.4 5.4 0 0 1 7.6 0" /><circle cx="8" cy="12.3" r="1.5" /></svg>
+              <span class="battery"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 1h4v1.5h1.5a1 1 0 0 1 1 1V14a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1H6z" /></svg><span>84%</span></span>
+            </div>
 
-        <p class="tagline">
-          See every dev server running on localhost from your system tray.
-        </p>
+            <div class="menu" data-open="true" hidden>
+              <div class="header">
+                <strong>Harbor</strong>
+                <span class="count"></span>
+                <button type="button" class="system-ports" role="switch" aria-checked="false" aria-label="System ports">System<span class="track"><span class="knob"></span></span></button>
+                <button type="button" class="icon-button pin"><svg class="icon" aria-hidden="true"><use href="#pinned"></use></svg></button>
+              </div>
+              <div class="list"></div>
+              <p class="empty" hidden>No ports open</p>
+              <div class="fold selection" data-open="false"><div><div class="selection-bar">
+                <span class="selected"></span>
+                <button type="button" class="pill" data-stop="normal">Stop</button>
+                <button type="button" class="pill force" data-stop="force">Force stop</button>
+              </div></div></div>
+              <div class="footer"><button type="button" class="reset" hidden>Reset</button><button type="button" class="quit">Quit</button></div>
+            </div>
 
-        <div class="cta-row">
-          <a
-            id="download-appimage"
-            class="btn-download"
-            href="https://github.com/Akarikev/harbor/releases/latest/download/harbor_0.1.0_amd64.AppImage"
-            download
-          >
-            <svg class="linux-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M12.504 0c-.155 0-.315.008-.48.021-4.226.333-3.105 4.807-3.17 6.298-.076 1.88-1.155 3.502-2.333 4.858-1.303 1.504-2.53 2.956-2.53 5.357 0 3.714 2.923 6.035 6.283 6.035 3.564 0 6.275-2.296 6.275-6.035 0-2.401-1.227-3.853-2.53-5.357-1.178-1.356-2.257-2.978-2.333-4.858-.065-1.491 1.056-5.965-3.17-6.298A8.4 8.4 0 0 0 12.504 0zm-.012 1.224c.155 0 .31.006.462.018 3.253.256 2.385 3.806 2.451 5.134.082 2.034 1.266 3.787 2.505 5.232 1.224 1.412 2.384 2.748 2.384 4.952 0 3.037-2.363 4.811-5.8 4.811-3.251 0-5.808-1.774-5.808-4.811 0-2.204 1.16-3.54 2.384-4.952 1.239-1.445 2.423-3.198 2.505-5.232.066-1.328-.802-4.878 2.451-5.134.152-.012.307-.018.462-.018z"/>
-              <circle cx="10.2" cy="8.8" r="1.1"/>
-              <circle cx="14.8" cy="8.8" r="1.1"/>
-              <path d="M10.8 12.2c.6.9 1.8.9 2.4 0" fill="none" stroke="currentColor" stroke-width=".8" stroke-linecap="round"/>
-            </svg>
-            Download for Linux
-          </a>
-          <p class="meta">Linux &middot; x86_64 &middot; Free</p>
-        </div>
+            <button type="button" class="click-here" hidden>
+              <svg viewBox="0 0 40 48" aria-hidden="true"><path d="M20 44V6M6 20L20 6l14 14" /></svg>
+              Click here
+            </button>
+          </div>
+          <p class="hint" aria-live="polite"></p>
+        </section>
 
-        <a
-          id="checksum-link"
-          class="verify-link"
-          href="https://github.com/Akarikev/harbor/releases/tag/v0.1.0"
-        >
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-          Verify download
-        </a>
+        <section class="your-system" aria-labelledby="systems">
+          <h2 id="systems">Your system</h2>
+          <div class="systems">
+            <button type="button" aria-pressed="true" aria-controls="ubuntu">Ubuntu, Debian</button>
+            <button type="button" aria-pressed="false" aria-controls="fedora">Fedora</button>
+            <button type="button" aria-pressed="false" aria-controls="opensuse">openSUSE</button>
+            <button type="button" aria-pressed="false" aria-controls="arch">Arch</button>
+            <button type="button" aria-pressed="false" aria-controls="other">Other</button>
+          </div>
+          <dl id="ubuntu" class="system">
+            <dt>Works on</dt><dd>Ubuntu 24.04, Debian 13, Mint 22 and Pop!_OS 24.04 or newer</dd>
+            <dt>First start</dt><dd>Open Harbor from the applications menu. On GNOME, log out and back in first.</dd>
+            <dt>Update</dt><dd><code>sudo apt update &amp;&amp; sudo apt upgrade</code></dd>
+            <dt>Remove</dt><dd><code>sudo apt purge harbor</code></dd>
+          </dl>
+          <dl id="fedora" class="system" hidden>
+            <dt>Works on</dt><dd>Fedora 43 or newer</dd>
+            <dt>First start</dt><dd>Open Harbor from the applications menu. On GNOME, log out and back in first.</dd>
+            <dt>Update</dt><dd><code>sudo dnf upgrade</code></dd>
+            <dt>Remove</dt><dd><code>sudo dnf remove harbor</code></dd>
+          </dl>
+          <dl id="opensuse" class="system" hidden>
+            <dt>Works on</dt><dd>Tumbleweed</dd>
+            <dt>First start</dt><dd>Open Harbor from the applications menu. On GNOME, log out and back in first.</dd>
+            <dt>Update</dt><dd><code>sudo zypper dup</code></dd>
+            <dt>Remove</dt><dd><code>sudo zypper remove harbor</code></dd>
+          </dl>
+          <dl id="arch" class="system" hidden>
+            <dt>Works on</dt><dd>Arch, Manjaro, CachyOS and Omarchy</dd>
+            <dt>First start</dt><dd>Open Harbor from the applications menu. On GNOME, log out and back in first.</dd>
+            <dt>Update</dt><dd><code>sudo pacman -Syu</code></dd>
+            <dt>Remove</dt><dd><code>sudo pacman -Rn harbor</code></dd>
+          </dl>
+          <dl id="other" class="system" hidden>
+            <dt>Works on</dt><dd>Systems with glibc 2.39 or newer, except on GNOME</dd>
+            <dt>First start</dt><dd>You get an AppImage. It doesn’t start by itself when you log in.</dd>
+            <dt>Update</dt><dd>Run the install command again</dd>
+            <dt>Remove</dt><dd><code>rm ~/.local/bin/harbor</code></dd>
+          </dl>
+        </section>
+      </div>
 
-        <p id="launch-note" class="launch-note" hidden>
-          Downloads go live when v0.1.0 is released.
-        </p>
-
-        <p id="alt-formats" class="alt-formats">
-          Also available as
-          <a
-            id="download-deb"
-            href="https://github.com/Akarikev/harbor/releases/latest/download/harbor_0.1.0_amd64.deb"
-            download
-          >.deb</a>
-          or
-          <a
-            id="download-rpm"
-            href="https://github.com/Akarikev/harbor/releases/latest/download/harbor-0.1.0-1.x86_64.rpm"
-            download
-          >.rpm</a>
-        </p>
-      </section>
-
-      <figure class="hero-visual">
-        <img
-          class="screenshot"
-          src="assets/screenshot.png"
-          width="1200"
-          height="750"
-          alt="harbor running on a Linux desktop"
-          onerror="this.onerror=null;this.src='assets/screenshot-placeholder.svg';"
-        />
-      </figure>
-
-      <section class="features" aria-labelledby="features-title">
-        <h2 id="features-title">Features</h2>
-        <ul class="features-grid">
-          <li>
-            <span class="feature-title">Tray port list</span>
-            <span class="feature-desc">All listening localhost servers in one popup from your system tray.</span>
-          </li>
-          <li>
-            <span class="feature-title">Process stats</span>
-            <span class="feature-desc">CPU, memory, uptime, and energy impact at a glance.</span>
-          </li>
-          <li>
-            <span class="feature-title">Open in browser</span>
-            <span class="feature-desc">Jump to any localhost URL without hunting for the port.</span>
-          </li>
-          <li>
-            <span class="feature-title">Kill with confirmation</span>
-            <span class="feature-desc">Stop dev servers safely — terminate or force-kill when you need to.</span>
-          </li>
-          <li>
-            <span class="feature-title">System protection</span>
-            <span class="feature-desc">System services stay locked — no accidental kills on ulauncher or shell apps.</span>
-          </li>
-          <li>
-            <span class="feature-title">Light &amp; dark themes</span>
-            <span class="feature-desc">Follow system appearance or pick light, dark, or auto.</span>
-          </li>
-        </ul>
-      </section>
-
-      <footer class="site-footer">
-        <p class="credits">
-          Built by
-          <a href="https://elorm.xyz" rel="noopener noreferrer">elorm</a>
-          &middot;
-          <a href="https://x.com/elorm_elom" rel="noopener noreferrer">@elorm_elom</a>
-          &middot;
-          <a href="https://github.com/Akarikev/harbor" rel="noopener noreferrer">Source on GitHub</a>
-        </p>
-        <p class="credits credits-muted">
-          Inspired by
-          <a href="https://ports-app.com" rel="noopener noreferrer">Ports</a>
-          for macOS by
-          <a href="https://x.com/ABTapper" rel="noopener noreferrer">Alex Tapper</a>.
-          harbor is an independent Linux project.
-        </p>
+      <footer>
+        <p>Built by <a href="https://elorm.xyz">elorm</a> and <a href="https://github.com/kcnewman">cecil</a>. <a href="https://github.com/Akarikev/harbor">Source on GitHub</a></p>
+        <p>Inspired by <a href="https://ports-app.com">Ports</a> for macOS by <a href="https://x.com/ABTapper">Alex Tapper</a>. harbor is an independent Linux project.</p>
       </footer>
     </main>
 
-    <script src="main.js"></script>
+    <template id="row">
+      <div class="fold" data-open="true"><div><div class="row">
+        <div class="line">
+          <button type="button" class="open-row" aria-expanded="false">
+            <span class="port"></span>
+            <span class="names">
+              <span class="name"><span class="cut"></span><span class="tag">sys</span></span>
+              <span class="fold path-fold" data-open="true"><span class="path cut"></span></span>
+            </span>
+            <span class="usage" data-when="idle"><span class="cpu"></span><span class="memory"></span></span>
+          </button>
+          <button type="button" class="icon-button browse" data-when="idle"><svg class="icon" aria-hidden="true"><use href="#open"></use></svg></button>
+          <button type="button" class="icon-button ask" data-when="idle"><svg class="icon" aria-hidden="true"><use href="#stop"></use></svg></button>
+          <span class="icon-space lock" title="Cannot be stopped"><svg class="icon" aria-hidden="true"><use href="#lock"></use></svg></span>
+          <span class="status" data-when="stopping">Stopping</span>
+          <span class="icon-space" data-when="stopping"><svg class="spinner" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a6 6 0 1 1-5.2 3" /></svg></span>
+          <span class="status warning" data-when="running">Still running</span>
+          <button type="button" class="pill stop" data-when="asking">Stop</button>
+          <button type="button" class="pill force" data-when="asking running">Force stop</button>
+        </div>
+        <div class="fold details-fold" data-open="false"><div><div class="details">
+          <div class="command">
+            <code></code>
+            <button type="button" class="icon-button copy" aria-label="Copy command" title="Copy command">
+              <svg class="icon" aria-hidden="true"><use href="#copy"></use></svg>
+              <svg class="tick" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4.2 4.2L16.2 6" /></svg>
+            </button>
+          </div>
+          <dl></dl>
+        </div></div></div>
+      </div></div></div>
+    </template>
   </body>
 </html>
