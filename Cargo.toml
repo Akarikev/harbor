@@ -1,0 +1,36 @@
+[workspace]
+members = ["app", "dev", "service"]
+default-members = ["app", "service"]
+exclude = ["vendor"]
+resolver = "3"
+
+[workspace.package]
+version = "0.4.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/Akarikev/harbor"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+zbus = { version = "6", default-features = false }
+
+[patch.crates-io]
+cosmic-text = { path = "vendor/cosmic-text" }
+softbuffer = { path = "vendor/softbuffer" }
+iced_tiny_skia = { path = "vendor/iced_tiny_skia" }
+iced_winit = { path = "vendor/iced_winit" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.release.package]
+harbor-service.opt-level = 3
+iced_tiny_skia.opt-level = 3
+tiny-skia.opt-level = 3
+
+[profile.dev.package."*"]
+opt-level = 2

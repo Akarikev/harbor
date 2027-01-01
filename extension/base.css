@@ -1,0 +1,58 @@
+.popup-menu-content.harbor-menu { padding: 0; background-color: transparent; border: none; box-shadow: none; }
+.harbor-surface, .harbor-offered, .harbor-popup { border-radius: 18px; }
+.harbor-popup { font-size: 10pt; width: 25em; padding: 6px; }
+.harbor-list { max-height: 27.6em; }
+.harbor-list StScrollBar { min-width: 3px; }
+.harbor-list StScrollBar > .vhandle { border-width: 0; border-radius: 2px; }
+
+.harbor-header { padding: 4px 8px 6px; spacing: 8px; }
+.harbor-heading { font-size: 10.5pt; font-weight: 700; }
+.harbor-count { font-size: 9pt; }
+.harbor-system { font-size: 9pt; spacing: 8px; }
+.harbor-system-button { border-radius: 8px; }
+.harbor-system .toggle-switch { width: 34px; height: 20px; }
+.harbor-system .toggle-switch StIcon { icon-size: 0; }
+.harbor-system .toggle-switch .handle { width: 16px; height: 16px; margin: 2px; }
+
+.harbor-row, .harbor-row-button { border-radius: 10px; }
+.harbor-row-line { spacing: 8px; padding: 2px 8px; min-height: 3.6em; }
+.harbor-port { width: 4.4em; font-size: 9.75pt; font-weight: 600; }
+.harbor-name { font-weight: 500; }
+.harbor-path { font-size: 9pt; padding-top: 1px; }
+.harbor-tooltip { font-size: 9pt; max-width: 28em; padding: 5px 9px; border-radius: 8px; }
+.harbor-tag { font-size: 7.5pt; font-weight: 600; padding: 0 5px; margin-left: 6px; border-radius: 5px; }
+.harbor-side { spacing: 4px; }
+.harbor-usage { width: 4.1em; margin-right: 8px; font-size: 9pt; font-feature-settings: "tnum"; text-align: right; }
+.harbor-note { font-size: 9pt; }
+.harbor-icon { icon-size: 16px; }
+.harbor-icon-button, .harbor-icon-space { width: 26px; height: 26px; border-radius: 8px; }
+
+.harbor-pill { height: 24px; padding: 0 10px; border-radius: 12px; font-size: 9pt; font-weight: 600; }
+.harbor-force { background-color: #c01c28; color: #ffffff; }
+.harbor-force:hover, .harbor-force:focus { background-color: #d42a37; }
+
+.harbor-moving { transition-duration: 190ms; }
+.harbor-opened { border-radius: 12px; }
+.harbor-details { padding: 2px 8px 8px; spacing: 6px; }
+.harbor-command { padding: 2px 3px 2px 10px; border-radius: 8px; spacing: 7px; }
+.harbor-command-scroll { -st-hfade-offset: 24px; }
+.harbor-command-text { font-size: 9pt; padding: 5px 0; }
+.harbor-facts { spacing: 3px; font-size: 9pt; }
+.harbor-fact { width: 65.2px; }
+
+.harbor-selected-only, .harbor-selected-first, .harbor-selected-middle, .harbor-selected-last {
+  background-color: rgba(53, 132, 228, 0.18);
+  background-color: st-transparentize(-st-accent-color, 0.82);
+}
+.harbor-selected-first, .harbor-selected-first .harbor-row-button { border-radius: 10px 10px 0 0; }
+.harbor-selected-middle, .harbor-selected-middle .harbor-row-button { border-radius: 0; }
+.harbor-selected-last, .harbor-selected-last .harbor-row-button { border-radius: 0 0 10px 10px; }
+
+.harbor-bar { margin-top: 8px; padding: 8px 6px 0 10px; spacing: 6px; }
+.harbor-message { padding: 16px 10px 20px; font-size: 9.75pt; }
+.harbor-missing { padding: 20px 12px 12px; spacing: 8px; }
+.harbor-missing-text { font-size: 9.75pt; max-width: 320px; text-align: center; }
+.harbor-link { font-size: 9.75pt; padding: 8px; border-radius: 8px; }
+
+.harbor-footer { padding: 4px 2px 0; }
+.harbor-quit { height: 24px; padding: 0 10px; border-radius: 8px; font-size: 9pt; }

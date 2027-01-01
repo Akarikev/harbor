@@ -1,55 +1,39 @@
-# Cross-desktop test checklist
+# Testing and releasing
 
-harbor is developed on GNOME. Run this on the other desktops before a release.
-Each run takes about 10 minutes in a VM.
+Tests use their own settings and test servers, never yours.
 
-## Setup (any distro)
+| Command | Checks |
+|---|---|
+| `./test.sh` | Everything, on your GNOME. Needs GNOME Shell and bubblewrap |
+| `packaging/test-install.sh fedora:43` | The package installs, works and removes cleanly on that system. A second argument upgrades from an older package |
+| `packaging/test-repo.sh fedora:43` | The install command, updates, and that changed downloads are refused. Run `test-install.sh` first |
+| `packaging/test-gnome.sh debian:13` | The package under that system's GNOME |
+| `python3 tests/bench_service.py`, `python3 tests/bench_menu.py` | Speed and memory |
 
-- Use **GNOME Boxes** (`sudo apt install gnome-boxes`) with a live ISO; no install needed.
-- Copy the AppImage (or the `.deb`/`.rpm` for that distro) into the VM and start it:
-  `chmod +x harbor_*.AppImage && ./harbor_*.AppImage`
-- Keep a terminal open with `tail -f /tmp/harbor.log` (debug builds) or run harbor from
-  the terminal to see its output.
+The packaging tests need Docker and packages in `dist/`, plus a later version for `test-repo.sh`:
 
-| Desktop | Suggested ISO | Path it exercises |
-|---|---|---|
-| KDE Plasma 6 (Wayland) | Fedora KDE or KDE neon | layer-shell placement, KDE tray, KWin blur |
-| Xfce (X11) | Xubuntu | X11 placement, Xfce tray |
-| Hyprland or Sway (optional) | Fedora Sway spin / a Hyprland ISO | wlroots layer-shell, waybar tray |
+```sh
+packaging/build-in-docker.sh
+packaging/build-in-docker.sh 999.0.0 dist/next
+```
 
-## Checks on every desktop
+`HARBOR_SHOTS=/some/folder ./test.sh` saves a picture of each screen.
 
-1. **Starts:** launching harbor shows the popup; the log has a `placement mode:` line
-   (`layer-shell` on KDE/wlroots, `x11` on Xfce).
-2. **Tray icon:** harbor's icon is in the tray. **Single left-click** opens the popup;
-   clicking again closes it. Right-click shows the menu with *Open harbor*.
-3. **Placement:** the popup opens under the tray icon (or top-right if the tray gave no
-   position), stays on screen, and doesn't jump when ports appear or disappear.
-4. **Dismissal:** clicking outside the popup closes it; Escape closes it; typing goes into
-   the popup while it is open.
-5. **Single instance:** launching harbor again (app menu or terminal) opens the existing
-   popup; no second tray icon appears.
-6. **No white flash** on first open, and none when reopening after leaving it closed for
-   more than 5 minutes. On GNOME the popup must not appear in the middle of the screen first.
-7. **Ports:** start `python3 -m http.server 8000`; it appears with uptime, CPU, memory and
-   energy. Copy shows a check mark; *Open* opens the browser; kill (×) shows Kill/Force and
-   removes the row.
-8. **Settings:** dropdowns open inside the popup (the popup stays open), theme switches,
-   *Start at login* toggles.
-9. **Start at login:** with the toggle on, log out and in: harbor starts hidden with its
-   tray icon. With it off, it doesn't start.
-10. **Hidden-start memory:** after logging in, harbor uses little memory while hidden
-    (no `WebKitWebProcess` running until the popup is first opened).
+## Trying a new desktop
 
-## Desktop-specific
+Install the package in a virtual machine and run `python3 -m http.server 8000`. Then check that:
 
-- **KDE:** with *System Settings → Desktop Effects → Blur* **on**, the popup is blurred and
-  tinted like Plasma's own menus; with Blur **off**, it uses the plain look.
-- **Xfce (X11):** the popup appears near the tray icon; no Wayland warnings matter here.
-- **Hyprland/Sway:** the popup is anchored below the bar; blur only if your compositor
-  rules blur it (harbor adds none of its own).
+1. A click on the tray icon opens the window, and a second click closes it.
+2. Opening Harbor from the applications menu shows the same window, with no second icon.
+3. Port 8000 is listed, opens in the browser, and stops.
+4. Escape or a click outside closes the window. Dragging the header moves it.
+5. After logging in again, the icon is there and no window opens.
+6. Quit removes the icon.
 
-## Reporting a problem
+Report the desktop, its version, and what failed.
 
-Note the desktop, distro and harbor version, the check number, what you saw, and attach
-the harbor log output. A screenshot helps for placement or appearance issues.
+## Releasing
+
+1. Once: run `packaging/make-key.sh` and follow its steps, then set GitHub Pages to deploy from GitHub Actions.
+2. Set the version in `Cargo.toml` and add it to `CHANGELOG.md`.
+3. Push a tag such as `v0.4.0`. GitHub tests, publishes the updates and makes the release.

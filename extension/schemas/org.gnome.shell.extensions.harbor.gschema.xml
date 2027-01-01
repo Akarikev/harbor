@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.harbor" path="/org/gnome/shell/extensions/harbor/">
+    <key name="show-system" type="b">
+      <default>false</default>
+      <summary>Show system ports</summary>
+      <description>List ports owned by root and other users</description>
+    </key>
+    <key name="popped-out" type="b">
+      <default>false</default>
+      <summary>Show ports in a floating panel</summary>
+      <description>Use a floating panel instead of the top bar menu</description>
+    </key>
+    <key name="panel-position" type="(ii)">
+      <default>(-1, -1)</default>
+      <summary>Floating panel position</summary>
+      <description>Where the floating panel was last placed on the screen</description>
+    </key>
+  </schema>
+</schemalist>

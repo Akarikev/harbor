@@ -1,0 +1,8 @@
+{
+  "uuid": "harbor@io.harbor.app",
+  "name": "Harbor",
+  "description": "Lists the ports listening on this computer and stops the processes behind them. Needs the Harbor package for its service.",
+  "shell-version": ["46", "47", "48", "49", "50", "51"],
+  "url": "https://github.com/Akarikev/harbor",
+  "settings-schema": "org.gnome.shell.extensions.harbor"
+}

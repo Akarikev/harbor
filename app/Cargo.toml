@@ -1,0 +1,19 @@
+[package]
+name = "harbor"
+description = "Tray icon and window for Harbor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+harbor-service = { path = "../service" }
+iced = { version = "0.14", default-features = false, features = ["tiny-skia", "wayland", "x11", "tokio", "canvas", "advanced"] }
+ksni = { version = "0.4", default-features = false, features = ["zruntime"] }
+serde.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "net"] }
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+wayland-protocols-plasma = { version = "0.3", features = ["client"] }
+zbus = { workspace = true, features = ["default-rt", "proxy", "service"] }
+zruntime = { version = "0.3", default-features = false, features = ["runtime"] }
