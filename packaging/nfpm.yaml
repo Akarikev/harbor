@@ -1,0 +1,73 @@
+name: harbor
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+release: 1
+section: utils
+priority: optional
+maintainer: Harbor <https://github.com/Akarikev/harbor/issues>
+description: |
+  See and stop what is listening on your ports
+  Lists the TCP ports listening on this computer with the process behind each
+  one, and stops the ones you own. A top bar menu on GNOME, a tray icon and a
+  window on other desktops.
+homepage: https://github.com/Akarikev/harbor
+license: MIT
+
+contents:
+  - src: usr
+    dst: /usr
+    type: tree
+  - src: etc/xdg/autostart/harbor.desktop
+    dst: /etc/xdg/autostart/harbor.desktop
+  - src: LICENSE
+    dst: /usr/share/doc/harbor/copyright
+    packager: deb
+  - dst: /usr/share/licenses/harbor
+    packager: rpm
+    type: dir
+  - src: LICENSE
+    dst: /usr/share/licenses/harbor/LICENSE
+    packager: rpm
+    type: license
+  - src: LICENSE
+    dst: /usr/share/licenses/harbor/LICENSE
+    packager: archlinux
+
+overrides:
+  deb:
+    depends:
+      - libc6 (>= ${GLIBC})
+      - libgcc-s1
+      - default-dbus-session-bus | dbus-session-bus
+      - fontconfig
+      - libwayland-client0
+      - libx11-6
+      - libx11-xcb1
+      - libxcursor1
+      - libxi6
+      - libxkbcommon0
+      - libxkbcommon-x11-0
+  rpm:
+    depends:
+      - libc.so.6(GLIBC_${GLIBC})(64bit)
+      - libgcc_s.so.1()(64bit)
+      - fontconfig
+      - libwayland-client.so.0()(64bit)
+      - libX11.so.6()(64bit)
+      - libX11-xcb.so.1()(64bit)
+      - libXcursor.so.1()(64bit)
+      - libXi.so.6()(64bit)
+      - libxkbcommon.so.0()(64bit)
+      - libxkbcommon-x11.so.0()(64bit)
+  archlinux:
+    depends:
+      - glibc>=${GLIBC}
+      - gcc-libs
+      - fontconfig
+      - wayland
+      - libx11
+      - libxcursor
+      - libxi
+      - libxkbcommon
+      - libxkbcommon-x11

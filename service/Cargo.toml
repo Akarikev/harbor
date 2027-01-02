@@ -1,0 +1,13 @@
+[package]
+name = "harbor-service"
+description = "Lists listening TCP ports and stops their processes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+libc = "0.2"
+serde.workspace = true
+zbus = { workspace = true, features = ["default-rt", "service"] }
+zruntime = { version = "0.3", default-features = false, features = ["runtime", "unblock"] }

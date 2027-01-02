@@ -2,74 +2,74 @@ name: Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    tags: ['v*']
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency: release
 
 jobs:
-  release:
-    runs-on: ubuntu-22.04
-
+  check:
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: test -s packaging/harbor.asc
 
-      - name: Install Linux dependencies
+  packages:
+    needs: check
+    uses: ./.github/workflows/packages.yml
+
+  repository:
+    needs: packages
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: packages-*
+          path: dist
+          merge-multiple: true
+      - name: Install the repository tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev \
-            libgtk-3-dev \
-            libgtk-layer-shell-dev \
-            librsvg2-dev \
-            patchelf
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
-      - name: Install npm dependencies
-        run: bun install
-
-      - uses: tauri-apps/tauri-action@v0
+          sudo apt-get install -y --no-install-recommends \
+            apt-utils createrepo-c libarchive-tools makepkg pacman-package-manager rpm-common zstd
+      - run: packaging/repo.sh dist site
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: harbor ${{ github.ref_name }}
-          releaseBody: |
-            See [CHANGELOG.md](https://github.com/Akarikev/harbor/blob/main/CHANGELOG.md) for details.
+          path: site
 
-            **Downloads**
-            - AppImage (recommended): portable, no install required
-            - `.deb` for Debian/Ubuntu
-            - `.rpm` for Fedora/RHEL
-
-            Verify downloads with `SHA256SUMS`.
-          releaseDraft: false
-          prerelease: false
-          args: --target x86_64-unknown-linux-gnu
-
-      - name: Generate SHA256SUMS
-        run: |
-          cd src-tauri/target/release/bundle
-          find . -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \) -print0 \
-            | sort -z \
-            | xargs -0 sha256sum > SHA256SUMS
-          cat SHA256SUMS
-
-      - name: Upload SHA256SUMS to release
+  publish:
+    needs: repository
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: packages-*
+          path: dist
+          merge-multiple: true
+      - run: cat SHA256SUMS-* > SHA256SUMS && rm SHA256SUMS-* && sha256sum --check SHA256SUMS
+        working-directory: dist
+      - id: pages
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "Harbor $GITHUB_REF_NAME" \
+            --notes "See [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)."
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release upload "${{ github.ref_name }}" \
-            src-tauri/target/release/bundle/SHA256SUMS \
-            --repo "${{ github.repository }}" \
-            --clobber
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}

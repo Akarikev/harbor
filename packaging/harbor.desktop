@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Harbor
+Comment=See and stop what is listening on your ports
+Exec=harbor
+Icon=harbor
+Terminal=false
+StartupNotify=false
+Categories=Development;
+Keywords=port;server;localhost;

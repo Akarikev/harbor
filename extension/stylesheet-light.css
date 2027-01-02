@@ -1,0 +1,34 @@
+@import url("base.css");
+
+.harbor-popup { background-color: rgba(250, 250, 251, 0.88); border: 1px solid rgba(0, 0, 0, 0.14); color: #1d1d20; }
+.harbor-solid { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2); }
+.harbor-solid .harbor-popup { background-color: #f7f5f2; }
+.harbor-count, .harbor-fact, .harbor-message { color: rgba(0, 0, 0, 0.68); }
+.harbor-path, .harbor-usage { color: rgba(0, 0, 0, 0.8); }
+.harbor-port { color: #1a5fb4; }
+.harbor-port.harbor-low, .harbor-value.harbor-low { color: #17733a; }
+.harbor-port.harbor-medium, .harbor-value.harbor-medium { color: #8a5000; }
+.harbor-port.harbor-high, .harbor-value.harbor-high { color: #b5121f; }
+.harbor-system, .harbor-note, .harbor-tag, .harbor-missing-text { color: #5e5c64; }
+.harbor-tooltip { background-color: #ffffff; color: #1d1d20; border: 1px solid rgba(0, 0, 0, 0.16); }
+.harbor-tag { background-color: rgba(0, 0, 0, 0.07); }
+.harbor-row-button:hover, .harbor-row-button:focus { background-color: rgba(0, 0, 0, 0.05); }
+.harbor-opened { background-color: rgba(0, 0, 0, 0.05); }
+.harbor-opened .harbor-row-button:hover { background-color: transparent; }
+.harbor-asking { background-color: rgba(0, 0, 0, 0.04); }
+.harbor-running { background-color: rgba(230, 97, 0, 0.1); }
+.harbor-running .harbor-note { color: #9c4300; }
+.harbor-list StScrollBar > .vhandle { background-color: rgba(0, 0, 0, 0.3); }
+.harbor-icon-button { color: #5e5c64; }
+.harbor-icon-button:hover, .harbor-icon-button:focus { background-color: rgba(0, 0, 0, 0.08); color: #1d1d20; }
+.harbor-quit { color: #5e5c64; }
+.harbor-quit:hover, .harbor-quit:focus { background-color: rgba(0, 0, 0, 0.08); color: #1d1d20; }
+.harbor-lock { color: #8d8c93; }
+.harbor-stop { background-color: rgba(0, 0, 0, 0.09); color: #1d1d20; }
+.harbor-stop:hover, .harbor-stop:focus { background-color: rgba(0, 0, 0, 0.15); }
+.harbor-command { background-color: rgba(0, 0, 0, 0.07); color: #3d3c42; }
+.harbor-value { color: #1d1d20; selected-color: #ffffff; selection-background-color: #1c71d8; }
+.harbor-bar { border-top: 1px solid rgba(0, 0, 0, 0.1); }
+.harbor-link { color: #1c71d8; }
+.harbor-link:hover, .harbor-link:focus { color: #1a5fb4; background-color: rgba(0, 0, 0, 0.05); }
+.harbor-system-button:focus { background-color: rgba(0, 0, 0, 0.08); }

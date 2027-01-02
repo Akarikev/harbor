@@ -1,0 +1,57 @@
+.desktop {
+  --bar: rgba(14, 15, 13, 0.72);
+  --bar-text: #fff;
+  --bar-active: #4a4a4d;
+  --track: rgba(255, 255, 255, 0.2);
+  --knob: #dcdcde;
+  --ui: "SF Pro", "SF Pro Text", -apple-system, Inter, sans-serif;
+  position: relative;
+  height: 590px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #26301f url(../assets/forest.jpg) 60% 50% / cover;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 24px 48px rgba(0, 0, 0, 0.12);
+  font-family: var(--ui);
+}
+.desktop[data-theme="light"] {
+  --bar: #fafafb;
+  --bar-text: #1d1d20;
+  --bar-active: #c2c2c5;
+  --track: rgba(0, 0, 0, 0.18);
+  --knob: #fff;
+}
+
+.bar { position: absolute; inset: 0 0 auto; display: flex; align-items: center; height: 32px; padding: 0 12px 0 8px; background: var(--bar); color: var(--bar-text); font-size: 13px; font-weight: 600; backdrop-filter: blur(20px); }
+.clock { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.indicator { display: grid; place-items: center; width: 54px; height: 26px; margin: 0 10px 0 auto; border-radius: 13px; }
+.indicator[aria-expanded="true"] { background: var(--bar-active); }
+.battery { display: flex; align-items: center; gap: 4px; margin-left: 12px; }
+
+.track { position: relative; display: block; width: 34px; height: 20px; border-radius: 10px; background: var(--track); transition: background-color 120ms; }
+.knob { position: absolute; top: 2px; left: 2px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--knob); color: #3d3c42; transition: transform 120ms ease-out; }
+[aria-checked="true"] .knob { transform: translateX(14px); }
+.theme { display: grid; place-items: center; width: 34px; height: 26px; border-radius: 13px; }
+.theme:hover { background: var(--track); }
+[data-theme="dark"] .sun, [data-theme="light"] .moon { display: none; }
+
+.click-here { position: absolute; top: 36px; right: 72px; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 108px; padding: 6px 0; color: #fff; font: 700 16px var(--sans); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); }
+.click-here svg { width: 30px; height: 36px; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6)); animation: hop 550ms ease-in-out infinite alternate; }
+.click-here path { fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+@keyframes hop { from { transform: translateY(5px); } to { transform: translateY(-3px); } }
+
+.hint { min-height: 21px; margin-top: 20px; color: var(--muted); font-size: 14px; }
+
+@media (max-width: 480px) {
+  .battery span { display: none; }
+}
+
+@media (min-width: 900px) {
+  .desktop { height: clamp(500px, 100vh - 148px, 860px); }
+}
+@media (min-width: 900px) and (max-width: 1199px) {
+  .desktop { height: clamp(500px, 100vh - 172px, 860px); }
+  .hint { min-height: 42px; }
+}
+@media (min-width: 900px) and (max-height: 700px) {
+  .desktop { height: clamp(470px, 100vh - 126px, 860px); }
+}

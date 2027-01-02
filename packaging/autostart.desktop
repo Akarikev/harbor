@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Harbor
+Comment=See and stop what is listening on your ports
+Exec=harbor --hidden
+Icon=harbor
+Terminal=false
+NotShowIn=GNOME;
