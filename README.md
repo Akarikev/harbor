@@ -11,7 +11,7 @@ Harbor is a small Linux app that lists your open TCP ports with the program behi
 - Stop or force stop, one program or several at once
 - Open a port in your browser, or copy its command
 - System ports are shown but can't be stopped, and neither can programs your desktop needs
-- Follows your light or dark theme, and your desktop's blur
+- Follows your light or dark theme, and blurs what's behind it
 - Works fully from the keyboard
 
 ## Install

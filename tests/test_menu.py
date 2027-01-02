@@ -287,37 +287,47 @@ class Design(unittest.TestCase):
             self.assertEqual(run.run(height), before)
             self.assertEqual(run.errors(), [])
 
-    def test_solid_until_the_desktop_blurs(self):
+    def test_blurred_unless_saving_power(self):
         surface = "t.indicator._surface"
         solid = f"return {surface}.has_style_class_name('harbor-solid')"
+        blurred = f"{surface}.get_n_children() === 2 && !{solid[7:]}"
         color = "const c = t.indicator._popup.get_theme_node().get_background_color(); return c.alpha"
-        offered = f"{surface}.get_first_child()"
         frames = ("let frames = 0; const id = global.stage.connect('after-paint', () => frames++);"
                   "await t.wait(700); global.stage.disconnect(id); return frames")
         with session("fake", size="1000x700", power=True) as run:
             run.run(OPEN)
             run.wait_for("t.texts().includes('4 open')")
             run.run("await t.wait(300)")
-            for place in ("menu", "panel"):
-                with self.subTest(place):
-                    self.assertTrue(run.run(solid))
-                    self.assertEqual(run.run(color), 255)
-                    self.assertLess(run.run(frames), 10)
-                    run.run(f"{offered}.add_style_class_name('bms-popup-blurred')")
-                    self.assertFalse(run.run(solid))
-                    self.assertEqual(run.run(color), 204)
-                    run.run(f"{offered}.remove_style_class_name('bms-popup-blurred')")
-                    self.assertTrue(run.run(solid))
-                    run.run(f"{offered}.add_style_class_name('bms-popup-blurred')")
-                    run.power.set(True)
-                    run.wait_for(solid.removeprefix("return "))
-                    target = f"{offered}.has_style_class_name('bms-popup-blur-target')"
-                    self.assertFalse(run.run(f"return {target}"))
-                    run.power.set(False)
-                    run.wait_for(target)
-                if place == "menu":
-                    click(run, "t.named('Unpin from the top bar')")
+            for turn in range(4):
+                for place in ("menu", "panel"):
+                    with self.subTest(turn=turn, place=place):
+                        run.wait_for(blurred)
+                        self.assertEqual(run.run(color), 204)
+                        self.assertLess(run.run(frames), 10)
+                    action = "Unpin from the top bar" if place == "menu" else "Pin to the top bar"
+                    click(run, f"t.named('{action}')")
                     run.run("await t.wait(400)")
+            run.power.set(True)
+            run.wait_for(solid.removeprefix("return "))
+            self.assertEqual(run.run(color), 255)
+            run.power.set(False)
+            run.wait_for(blurred)
+            self.assertEqual(run.errors(), [])
+
+    def test_the_blur_moves_with_the_panel(self):
+        behind = "t.indicator._surface.get_first_child()"
+        # On every frame drawn during a drag, the copy behind Harbor lines up with the screen.
+        record = (f"globalThis.misses = 0; globalThis.blurWatch = global.stage.connect('after-paint', () => {{"
+                  f"const b = {behind}; const scene = b.get_first_child().get_first_child();"
+                  f"const [x, y] = b.get_transformed_position();"
+                  f"if (scene.translation_x !== -x || scene.translation_y !== -y) globalThis.misses++; }})")
+        with session("fake", size="1000x700") as run:
+            unpin(run)
+            run.run(OPEN)
+            run.wait_for("t.indicator.menu.panel?.mapped")
+            run.run(record)
+            run.run("await t.drag(t.indicator._popup.handle, -300, 150)")
+            self.assertEqual(run.run("global.stage.disconnect(blurWatch); return misses"), 0)
             self.assertEqual(run.errors(), [])
 
     def test_quit(self):

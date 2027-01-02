@@ -1,5 +1,5 @@
 .popup-menu-content.harbor-menu { padding: 0; background-color: transparent; border: none; box-shadow: none; }
-.harbor-surface, .harbor-offered, .harbor-popup { border-radius: 18px; }
+.harbor-surface, .harbor-popup { border-radius: 18px; }
 .harbor-popup { font-size: 10pt; width: 25em; padding: 6px; }
 .harbor-list { max-height: 27.6em; }
 .harbor-list StScrollBar { min-width: 3px; }

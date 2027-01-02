@@ -40,6 +40,8 @@ class HarborIndicator extends PanelMenu.Button {
         this._popup = new Popup(directory, settings, () => this.menu.close(), quit);
         this._surface = new Surface(this._popup);
         this.menu.box.add_style_class_name('harbor-menu');
+        // Harbor draws its own blur; this keeps Blur my Shell from blurring the menu a second time.
+        this.menu.box.add_style_class_name('bms-popup-blur-skip');
         this.menu.connect('open-state-changed', (_menu, open) => {
             if (open)
                 this._popup.start();

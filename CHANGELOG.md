@@ -4,7 +4,7 @@
 
 Harbor is rebuilt: smaller, and no WebKit.
 
-- New GNOME menu, which you can unpin and move.
+- New GNOME menu, which you can unpin and move. It blurs what's behind it by itself, without Blur my Shell.
 - New tray app for other desktops.
 - Stop several programs at once.
 - The colour of a port shows how much energy its program uses: green, amber or red.
